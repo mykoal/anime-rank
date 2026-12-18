@@ -1,0 +1,2 @@
+- One feature per branch and PR, ideally under 200 changed lines.
+- Before saying "done", run tests and typecheck and show me the output.
