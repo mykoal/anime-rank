@@ -22,7 +22,7 @@ The large incumbents (MyAnimeList, AniList, Kitsu, Anime-Planet) all use direct 
 
 ## 3. v1 user flows
 
-1. **Welcome:** one screen for everyone, with a single "Continue with Google" button. There are no separate sign-up and log-in screens. A brand-new account lands on **Finish your profile**, which asks only for a Handle in v1. Nothing else is reachable without a completed Profile. (The age check is added before public launch, §12.)
+1. **Welcome:** one screen for everyone, with a single "Continue with Google" button. There are no separate sign-up and log-in screens. A brand-new account lands on **Finish your profile**, which asks only for a Handle in v1. Nothing else except /about is reachable without a completed Profile. (The age check is added before public launch, §12.)
 2. **Search** for an Anime by title. Search matches the main title and all synonyms, and tolerates typos (Postgres trigram matching). Anime are displayed by the dataset's main title, usually romaji, because the dataset doesn't mark which synonym is English. All search goes through one search function, so the matching method can be changed later without touching callers. No LLM is used for search.
 3. **Anime page** (signed-in only): poster, main title, synonyms, type, season and year, episode count, studios, related Anime. Actions:
    - Place it, if it isn't already in the Ranking.
@@ -41,11 +41,11 @@ The large incumbents (MyAnimeList, AniList, Kitsu, Anime-Planet) all use direct 
    - **10 or more:** Scores show with no note.
    - Each row shows the poster, title, Score, Bucket and a Dropped badge.
 6. **Watchlist:** an unordered list of bookmarked Anime. Placing an Anime removes it from the Watchlist automatically. There is no "currently watching" or "on hold" status: an Anime is either on the Watchlist, in the Ranking, or neither.
-7. **/about:** what this is, and full credit to the data sources (§6). Linked from a muted "About" item in every page's footer.
+7. **/about:** what this is, and full credit to the data sources (§6). Open to everyone, including signed-out visitors. Linked from a muted "About" item in every page's footer.
 
 Account settings (JSON export, account deletion) and the feedback form come in the Public launch gate (§12).
 
-Logged-out visitors see a landing page and sign-in only.
+Signed-out visitors can open only the landing page, sign-in and /about.
 
 Catalog rules:
 - Every Anime appears in search. Type `UNKNOWN` (0.3% of the catalog, mostly announced titles whose format isn't decided yet) is shown as "Format TBA".
@@ -77,6 +77,10 @@ The new Anime is compared only against Anime already in the chosen Bucket, order
 - Whether to show progress ("≈ N questions left", or a subtle indicator) is decided in the design session (§10).
 
 **Unfinished Placements are never saved.** Placement state lives on the device. Closing the tab discards it, and no Comparisons are recorded.
+
+**If the Bucket changes mid-Placement, the save is rejected.** The Bucket is chosen first and stays fixed, but the Anime in it can change in another tab or device before the Placement finishes, which could make the final index wrong.
+- The finish-Placement function rejects the save if the target Bucket's Anime or their order changed since the Placement started. For a Re-rank, the Anime being re-ranked is left out of that check. Changes to other Buckets, Dropped flags or notes don't matter.
+- Nothing is written, and the user sees "Your Ranking changed, please start this one again."
 
 **Re-rank** runs a fresh Placement for an Anime already in the Ranking, with the Bucket and Dropped flag editable.
 - The existing Ranked Anime **stays where it is until the new Placement finishes**, so abandoning a Re-rank changes nothing.
@@ -136,13 +140,13 @@ Both thresholds (unlock 5, settle 10) are config values, and the M1 prototype ch
 
 **Removing** an Anime deletes its Ranked Anime (closing the gap in its Bucket) but keeps its Comparisons as history, the same as Re-rank. Only account deletion removes Comparisons.
 
-Finishing a Placement calls a single Postgres function (RPC). In one transaction it checks the user owns the row; for a Re-rank, removes the Anime's old position (closing the gap in its old Bucket); shifts the existing positions in the target Bucket; inserts the Ranked Anime; writes its Comparisons; and removes the Anime from the Watchlist. A Re-rank is therefore never visible half-done. Clients never write positions directly. That keeps web and a future iPhone app consistent.
+Finishing a Placement calls a single Postgres function (RPC). In one transaction it checks the user owns the row; checks the target Bucket hasn't changed since the Placement started, and rejects the save if it has (§4.1); for a Re-rank, removes the Anime's old position (closing the gap in its old Bucket); shifts the existing positions in the target Bucket; inserts the Ranked Anime; writes its Comparisons; and removes the Anime from the Watchlist. A Re-rank is therefore never visible half-done. Clients never write positions directly. That keeps web and a future iPhone app consistent.
 
 ## 5. Data model (plain terms)
 
 | Entity | Holds | Who can read and write |
 |---|---|---|
-| Profile | Handle (unique, permanent in v1), visibility (always `private` in v1), created-at. Birth month and year are added by the launch gate (§12). | Owner |
+| Profile | Handle (unique, permanent in v1; rules in §7), visibility (always `private` in v1), created-at. Birth month and year are added by the launch gate (§12). | Owner |
 | Anime | Catalog fields: titles, synonyms, type, status, season and year, episodes, duration, studios, tags, poster and thumbnail URLs, source URLs (including MAL and AniList IDs), related-Anime links, external score (stored, never shown: showing other sites' scores would anchor users' Comparisons; kept only as a possible hidden sort order), retired-at | Everyone signed in (read only) |
 | Ranked Anime | See §4.5 | Owner. Bucket and position change only through the finish-Placement and remove functions; Dropped and the note are updated directly. |
 | Placement | Who, which Anime, Bucket, finished-at | Owner |
@@ -159,6 +163,9 @@ Row-level security is enabled on every table.
   - A match updates the existing Anime.
   - No match inserts a new Anime.
   - An existing Anime that no incoming entry matches gets `retired_at` set. It stays in every Ranking and Watchlist, but disappears from search.
+  - **Merge:** if one entry matches two or more active Anime, the oldest is updated and keeps its ID, and the others are retired.
+  - **Split:** if two or more entries match one Anime, the entry sharing the most source URLs keeps the ID. Each other entry is treated as if it hadn't matched that Anime, so it usually becomes a new Anime. A tie is settled the same way on every run.
+  - **Return:** a Retired Anime is restored, with its ID, when an entry matches it and no active Anime. An Anime retired by a merge therefore stays retired while the merged entry still carries its source URLs, and comes back if the merge is later split.
 - **Insert and update only. The import never deletes.**
 - **Licence:** the catalog lives in its own tables, separate from user data, which keeps us closer to a collective database than to a modified derivative database. /about carries the ODbL notice: "Contains information from anime-offline-database, which is made available under the Open Database License (ODbL)", crediting both the original manami-project repository and the cedya77 fork.
 - **Storage:** we keep our own trimmed copy of the catalog (about 42k rows), because search needs it locally. Only the fields in §5 are kept (no producers). Estimated at 30–80 MB including the search index, well under the free 500 MB. The first import PR reports the measured size, and trimming tags is the first lever if needed.
@@ -169,7 +176,11 @@ Row-level security is enabled on every table.
 - **Provider:** Google OAuth only. There are no passwords and no email sign-in, so we send no auth emails and need no email provider. Email magic links are a later option (see ideas.md); Sign in with Apple ships with the iPhone app.
 - **Session:** long-lived, around 30-day refresh, so returning users rarely need to sign in again.
 - **One entry path.** The Welcome screen is the only way in, for new and returning users alike. Continuing with Google creates the account if it doesn't exist.
-- **Finish your profile.** Any signed-in user without a Profile is sent to this step before anything else. In v1 it asks only for a Handle (uniqueness checked live). The age check joins this step in the launch gate (§12).
+- **Finish your profile.** Any signed-in user without a Profile is sent to this step before anything else. Only /about stays open to them. In v1 it asks only for a Handle (availability checked live). The age check joins this step in the launch gate (§12).
+- **Handle rules.** 3–20 characters: lowercase letters, digits and underscores only.
+  - Capitals are converted to lowercase as the user types, so Handles are unique regardless of case.
+  - A reserved-word list blocks names such as `admin` and `about`.
+  - The database enforces all of these rules, not just the form.
 
 ## 8. Privacy and security baseline
 
@@ -375,11 +386,13 @@ A new seam needs a reason in the PR. Components, hooks and route handlers don't 
 
 **Database**
 - Finishing a Placement saves the Ranked Anime and its Comparisons, shifts positions with no gaps or duplicates, and takes the Anime off the Watchlist. If any part fails, nothing is saved.
+- Finishing a Placement or Re-rank is rejected, with nothing written, if the target Bucket changed after it started. A change in another Bucket doesn't block it.
 - Re-rank within a Bucket and between Buckets, and remove: positions stay gapless and earlier Comparisons are kept.
 - Access rules, checked with two users: neither can read or change the other's Profile, Ranking, Placements, Comparisons or Watchlist. Signed-out clients can read none of it. Every new table adds its cases here.
 - An owner can't write a Bucket or position directly, or change or delete a Comparison, but can update Dropped and the note.
+- A Handle is rejected if it's too short, too long, reserved, already taken (whatever its case) or contains other characters.
 - Search finds an Anime by main title, synonym and misspelling, and leaves out Retired Anime.
-- Catalog import, using small made-up fixture releases: a first import, a repeat import that changes nothing, a match on any shared source URL that keeps our ID, a missing Anime becoming retired rather than deleted, and a bad checksum changing nothing.
+- Catalog import, using small made-up fixture releases: a first import, a repeat import that changes nothing, a match on any shared source URL that keeps our ID, a missing Anime becoming retired rather than deleted, a merge, a split, a Retired Anime being restored, a merged-away Anime staying retired on the next import, and a bad checksum changing nothing.
 - Launch gate: deletion leaves no rows for that user, an under-16 sign-up leaves no account, export contains everything §12 lists, and only the admin can read feedback.
 
 **Browser.** One test walks the core loop: finish a Profile, search, place 5 Anime, and see Scores unlock on the Ranking. It ships with M2. It starts from a session for a test account that exists only in the local stack; no test login ships in the app.
