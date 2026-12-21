@@ -10,10 +10,16 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:rules": "vitest run --project rules",
+    "test:database": "vitest run --project database",
+    "db:start": "supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
+    "db:types": "supabase gen types typescript > src/lib/database.types.ts",
+    "import-catalog": "node scripts/import-catalog.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@supabase/supabase-js": "^2.121.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.94.0",
@@ -28,6 +34,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "supabase": "^3.7.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
