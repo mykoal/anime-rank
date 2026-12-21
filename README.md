@@ -24,7 +24,7 @@ Both run in GitHub Actions on every pull request.
 
 ## Hosted services
 
-Everything runs on free tiers. The app deploys to Vercel: `main` to production, and every pull request to its own preview. All deployments share one Supabase project in West US (Oregon). [`vercel.json`](vercel.json) pins Vercel functions to `pdx1`, the same AWS region ([ADR 0004](docs/adr/0004-us-hosting-for-us-audience.md)).
+Everything runs on free tiers. The app deploys to Vercel: `main` to production, and every pull request to its own preview. All deployments share one Supabase project in East US (North Virginia), `us-east-1`. [`vercel.json`](vercel.json) pins Vercel functions to `iad1`, the same AWS region ([ADR 0004](docs/adr/0004-us-hosting-for-us-audience.md)).
 
 ### Settings
 
