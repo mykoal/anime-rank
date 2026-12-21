@@ -1,6 +1,6 @@
 # anime-rank v1 spec
 
-Status: draft for review · 2026-12-20
+Status: reviewed · 2026-12-20
 
 Vocabulary follows [GLOSSARY.md](../GLOSSARY.md); capitalized terms (Anime, Bucket, Placement…) are defined there. Key decisions are recorded in [docs/adr/](adr/). Everything deliberately out of v1 is in [docs/ideas.md](ideas.md).
 
@@ -167,7 +167,7 @@ Row-level security is enabled on every table.
 ## 7. Auth
 
 - **Provider:** Google OAuth only. There are no passwords and no email sign-in, so we send no auth emails and need no email provider. Email magic links are a later option (see ideas.md); Sign in with Apple ships with the iPhone app.
-- **Session:** long-lived, around 30-day refresh, so returning users rarely need a new link.
+- **Session:** long-lived, around 30-day refresh, so returning users rarely need to sign in again.
 - **One entry path.** The Welcome screen is the only way in, for new and returning users alike. Continuing with Google creates the account if it doesn't exist.
 - **Finish your profile.** Any signed-in user without a Profile is sent to this step before anything else. In v1 it asks only for a Handle (uniqueness checked live). The age check joins this step in the launch gate (§12).
 
@@ -244,3 +244,148 @@ Everything in [docs/ideas.md](ideas.md), notably:
 - Streaming integrations
 - Watching and On Hold statuses
 - Handle renames
+
+## 14. User stories
+
+Stories marked **(launch gate)** belong to §12 and are not needed for private testing. All others are in v1 before launch.
+
+**Signing in and Profile**
+
+1. As a visitor, I want a landing page that explains anime-rank, so that I can decide whether to sign in.
+2. As a visitor, I want a single "Continue with Google" button, so that I don't have to choose between signing up and logging in or invent a password.
+3. As a new user, I want to pick a Handle and see at once whether it's taken, so that I can finish my Profile in one go.
+4. As a new user, I want to be brought back to Finish your profile if I left before completing it, so that I never land in a half-working account.
+5. As a returning user, I want to stay signed in for about 30 days, so that I can place an Anime right after watching it.
+6. As a user, I want my Ranking, Watchlist, notes and Comparisons to be visible only to me, so that I can be honest about my taste.
+
+**Finding an Anime**
+
+7. As a user, I want to search by main title or any synonym, so that I can find an Anime by the name I know, English or romaji.
+8. As a user, I want search to tolerate typos, so that I don't need to spell romaji titles exactly.
+9. As a user, I want every season, cour, movie, OVA, ONA and special to appear as its own Anime, so that I can rank season 1 and season 2 differently.
+10. As a user, I want Anime with no decided format to show as "Format TBA", so that I'm not shown a meaningless type.
+11. As a user, I want an Anime page with the poster, main title, synonyms, type, season and year, episode count and studios, so that I can be sure I have the right one.
+12. As a user, I want to see related Anime on the Anime page, so that I can move on to the next season or a spin-off.
+13. As a user, I want a placeholder when a poster fails to load, so that the page still works.
+14. As a user, I want never to be shown other sites' scores, so that they don't influence my Comparisons.
+
+**Placement**
+
+15. As a user, I want to start by choosing Liked, Fine or Disliked, so that my first decision is easy.
+16. As a user, I want to be asked "which did you like more?" against Anime in the same Bucket, so that my order comes from real preferences instead of a guessed number.
+17. As a user, I want the first Anime in a Bucket to need no Comparisons, so that getting started is instant.
+18. As a user, I want a Placement to take at most 5 answered Comparisons, so that placing stays quick as my Ranking grows.
+19. As a user, I want to Skip an opponent I can't judge and get a different one, so that I'm not forced into a made-up answer.
+20. As a user, I want to answer Too tough when two Anime feel equal, so that the new one goes directly below its opponent and I'm finished.
+21. As a user, I want to Undo my last answer in an unfinished Placement, so that a mis-tap doesn't put the Anime in the wrong place.
+22. As a user, I want to mark an Anime as Dropped while placing it, so that my Ranking shows I didn't finish it.
+23. As a user, I want to put a Dropped Anime in any Bucket, so that not finishing something doesn't decide how much I liked it.
+24. As a user, I want to add an optional private note after placing, so that I can remember why I felt that way.
+25. As a user, I want an abandoned Placement to change nothing, so that I can close the tab without damaging my Ranking.
+26. As a user, I want to place Anime that are still airing, so that I can rank what I'm watching this season.
+27. As a user, I want Anime that haven't come out to be unavailable for Placement, so that my Ranking holds only things I could have watched.
+28. As a user, I want to place an Anime still marked upcoming when its season has already ended, so that stale catalog data doesn't block me.
+29. As a desktop user, I want to answer Comparisons with the ← and → keys, so that I can place Anime quickly.
+
+**Ranking and Scores**
+
+30. As a user, I want one Ranking of everything I've placed, best to worst, across all types, so that I can see my taste in one list.
+31. As a user, I want each row to show the poster, title, Score, Bucket and any Dropped badge, so that I can scan the list.
+32. As a new user, I want to see my order and Buckets from the first Placement, so that I get something back before Scores unlock.
+33. As a new user, I want a progress bar showing how close I am to 5 Ranked Anime, so that I know how to unlock my Scores.
+34. As a user with 5 to 9 Ranked Anime, I want a small note that Scores settle as I rank more, so that shifting numbers don't surprise me.
+35. As a user, I want Scores from 0 to 10 with one decimal, so that they read like the ratings I already know.
+36. As a user, I want every Liked Anime to score above every Fine one, and every Fine above every Disliked, so that Scores never contradict my Buckets.
+37. As a user who likes most of what I watch, I want the Liked band to widen, so that my favourites aren't squeezed into a few decimals.
+38. As a user, I want a sticky search bar on my Ranking, so that I can search from anywhere in a long list.
+39. As a user, I want an Anime that leaves the upstream catalog to stay in my Ranking and Watchlist, so that data changes never cost me my history.
+
+**Changing the Ranking**
+
+40. As a user, I want to Re-rank an Anime, with its Bucket and Dropped flag editable, so that my Ranking follows my taste, including after a rewatch.
+41. As a user, I want an Anime to keep its old position until a Re-rank finishes, so that abandoning one changes nothing.
+42. As a user, I want to toggle Dropped or edit my note without a Re-rank, so that small corrections don't cost me Comparisons.
+43. As a user, I want to remove an Anime from my Ranking, so that I can fix a mistake.
+
+**Watchlist**
+
+44. As a user, I want to add Anime to a Watchlist and remove them, so that I can keep track of what to watch.
+45. As a user, I want to add upcoming Anime to my Watchlist, so that I don't forget them.
+46. As a user, I want an Anime to leave my Watchlist automatically when I place it, so that I don't have to tidy up.
+
+**Using it anywhere**
+
+47. As a phone user, I want every screen to work one-handed, so that I can place an Anime from the couch.
+48. As an iPhone user, I want to add the site to my home screen, so that it opens like an app.
+49. As a user, I want a dark theme by default with a light one available, so that it's comfortable to use at night.
+50. As a user, I want no tracking cookies and no cookie banner, so that nothing gets between me and my Ranking.
+
+**Credit and data sources**
+
+51. As a reader of /about, I want to see what anime-rank is and where its catalog comes from, so that the data sources get proper credit.
+52. As a user, I want an About link in every page's footer, so that I can find it from anywhere.
+
+**Running the site**
+
+53. As the maintainer, I want the catalog to update weekly and on demand, so that new Anime appear without manual work.
+54. As the maintainer, I want an import to verify the release checksum and never delete anything, so that a bad release can't destroy the catalog.
+55. As the maintainer, I want each Anime to keep our own permanent ID across imports, so that Rankings survive upstream changes.
+56. As the maintainer, I want the release URL to be configuration, so that I can switch to another fork if this one stops.
+57. As the maintainer, I want every Comparison answer stored, including Skips and Too tough, so that later features have history from day one.
+58. As the maintainer, I want the band multiplier, band cap, Comparison cap and Score thresholds to be config values, so that I can tune them without rewriting logic.
+59. As the maintainer, I want Placement and scoring logic free of web-framework code, so that an iPhone app can reuse it unchanged.
+60. As the maintainer, I want v1 to run on free tiers only, so that it costs nothing while it finds its audience.
+61. As the maintainer, I want typecheck and tests on every PR plus a preview deployment, so that I can review each change with confidence.
+
+**Public launch (launch gate)**
+
+62. As a new user, I want to give only my birth month and year, so that I can pass the 16+ check without handing over my full birthday. **(launch gate)**
+63. As someone under 16, I want to be told I can't join and have my account deleted immediately, so that none of my data is kept. **(launch gate)**
+64. As an existing tester, I want to be asked for my birth month and year only once, on my next sign-in, so that I can carry on with my Ranking. **(launch gate)**
+65. As a user, I want to download my Profile, Ranking, Comparisons and Watchlist as JSON, so that my data is mine to keep. **(launch gate)**
+66. As a user, I want to delete my account and everything in it myself, including my feedback, so that leaving is final. **(launch gate)**
+67. As a visitor or user, I want to send feedback with an optional reply email, so that I can report a problem without a GitHub account. **(launch gate)**
+68. As the maintainer, I want feedback protected by Turnstile and readable only by me, so that I don't drown in spam and senders' messages stay private. **(launch gate)**
+69. As a user, I want a clear privacy policy and terms, so that I know what's collected, where it's hosted and why my birth month is needed. **(launch gate)**
+70. As the maintainer, I want poster hotlinking reviewed before launch, so that the public site doesn't depend on something source sites don't accept. **(launch gate)**
+
+## 15. Testing decisions
+
+**What makes a good test here.** It checks behaviour a user or a client could observe, through a public interface: a position, a Score, a rejected write, a search result. It never checks internal state, private helpers or how a query is written. If a refactor keeps the behaviour, no test should need to change. Test names use the GLOSSARY.md terms.
+
+**Seams.** Tests attach at two places, plus one browser test:
+
+| Seam | Tested through | Runs against |
+|---|---|---|
+| Rules module (§9) | Its public functions: Placement, scoring, unlock | Nothing; plain TypeScript |
+| Database | The Supabase client, signed in as an ordinary user. The catalog import is run through its own entry point. | Local Supabase stack |
+| Browser (one test) | The screens | The app plus the local Supabase stack |
+
+A new seam needs a reason in the PR. Components, hooks and route handlers don't get their own test layer in v1.
+
+**Rules module**
+- Every row of the §4.1 answer table: each answer, Skip's choice of opponent (including the tie rule and every opponent skipped), and Undo after each kind of answer.
+- The edges: an empty Bucket, a Bucket of one, the Comparison cap being reached, and Skips and Undos not counting towards it.
+- For every Bucket size under 32, a simulated user with a consistent order and no Skips always lands the new Anime in the exact right place.
+- In Re-rank, the Anime is never its own opponent.
+- Which Anime can be placed, for each status, including `UPCOMING` with a past, current, future or missing season.
+- Scores: the §4.3 worked example, plus properties that must hold for any mix of Buckets. Order within a Bucket is strict, Liked > Fine > Disliked, no Score sits on a band edge, and the Liked and Disliked bands never shift by more than the cap.
+- Unlock states at 4, 5, 9 and 10 Ranked Anime.
+- If M1 changes a constant, the worked example and its test change in the same PR.
+
+**Database**
+- Finishing a Placement saves the Ranked Anime and its Comparisons, shifts positions with no gaps or duplicates, and takes the Anime off the Watchlist. If any part fails, nothing is saved.
+- Re-rank within a Bucket and between Buckets, and remove: positions stay gapless and earlier Comparisons are kept.
+- Access rules, checked with two users: neither can read or change the other's Profile, Ranking, Placements, Comparisons or Watchlist. Signed-out clients can read none of it. Every new table adds its cases here.
+- An owner can't write a Bucket or position directly, or change or delete a Comparison, but can update Dropped and the note.
+- Search finds an Anime by main title, synonym and misspelling, and leaves out Retired Anime.
+- Catalog import, using small made-up fixture releases: a first import, a repeat import that changes nothing, a match on any shared source URL that keeps our ID, a missing Anime becoming retired rather than deleted, and a bad checksum changing nothing.
+- Launch gate: deletion leaves no rows for that user, an under-16 sign-up leaves no account, export contains everything §12 lists, and only the admin can read feedback.
+
+**Browser.** One test walks the core loop: finish a Profile, search, place 5 Anime, and see Scores unlock on the Ranking. It ships with M2. It starts from a session for a test account that exists only in the local stack; no test login ships in the app.
+
+**Checked by hand, not automated:** Google sign-in, a real catalog download, poster loading, search relevance (M4), how Scores feel (M1), and visual design.
+
+**Where tests run.** The same tests run locally and in GitHub Actions on every PR, next to the typecheck. The database and browser tests need a container runtime (such as Docker Desktop) for the local Supabase stack. They never touch the hosted project, and no test calls Google or the dataset's servers.
+
+**Prior art.** None; the repo has no code yet. The first tests at each seam, in M0 and M1, set the pattern for later ones.
