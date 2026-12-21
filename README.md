@@ -22,6 +22,37 @@ npm test
 
 Both run in GitHub Actions on every pull request.
 
+## Hosted services
+
+Everything runs on free tiers. The app deploys to Vercel: `main` to production, and every pull request to its own preview. All deployments share one Supabase project in West US (Oregon). [`vercel.json`](vercel.json) pins Vercel functions to `pdx1`, the same AWS region ([ADR 0004](docs/adr/0004-us-hosting-for-us-audience.md)).
+
+### Settings
+
+| Name | Where it's set | Secret |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local`, Vercel (Production and Preview) | No |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local`, Vercel (Production and Preview) | No |
+| `SUPABASE_URL` | GitHub Actions variable | No |
+| `SUPABASE_SECRET_KEY` | GitHub Actions secret, Vercel (Production) | **Yes** |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel (Production) | No |
+| `TURNSTILE_SECRET_KEY` | Vercel (Production) | **Yes** |
+
+- `SUPABASE_SECRET_KEY` is the "service key" in the spec. It bypasses row-level security, so it's never set for previews or in `.env.local`.
+- Next.js puts every `NEXT_PUBLIC_` value in the browser bundle. Never give a secret that prefix.
+- The Google client ID and secret are set only in Supabase, under Authentication → Sign In / Providers → Google.
+- Vercel applies a changed setting only to new deployments, so redeploy afterwards.
+
+### Database migrations
+
+Migrations live in `supabase/migrations/` and are applied to the hosted project by hand, from an up-to-date `main`, after their pull request is merged. Never change the hosted schema in the dashboard, or later pushes will fail.
+
+```bash
+npx supabase login                         # once per machine
+npx supabase link --project-ref <ref>      # once per clone; <ref> is in the dashboard URL
+npx supabase db push --remote --dry-run    # lists what would be applied
+npx supabase db push --remote
+```
+
 ## Layout
 
 - `src/app/`: pages (Next.js App Router)
