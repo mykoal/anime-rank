@@ -185,7 +185,7 @@ Row-level security is enabled on every table.
 ## 8. Privacy and security baseline
 
 - **Collected:** email (by Supabase auth, from Google), Handle, and the user's own Ranking data. Birth month and year are added by the launch gate (§12). Nothing else.
-- **Hosting:** Supabase project in **US West**, with Vercel functions pinned to a nearby US West region, because the audience is US users ([ADR 0004](adr/0004-us-hosting-for-us-audience.md)). Anyone signing up from elsewhere has their data processed in the US; within reason, we still follow the rules of their region (e.g. GDPR basics: export, deletion, no tracking). The privacy policy (§12) says so and relies on Supabase's and Vercel's data processing agreements.
+- **Hosting:** Supabase project in **US East** (`us-east-1`), with Vercel functions pinned to the same region (`iad1`), because the audience is US users ([ADR 0004](adr/0004-us-hosting-for-us-audience.md)). Anyone signing up from elsewhere has their data processed in the US; within reason, we still follow the rules of their region (e.g. GDPR basics: export, deletion, no tracking). The privacy policy (§12) says so and relies on Supabase's and Vercel's data processing agreements.
 - **Cookies:** only strictly necessary auth cookies. No analytics or tracking cookies, so no cookie banner. Any later analytics must be cookieless.
 - **Database access:** row-level security on every table. The service key is used only in the import workflow and in server code, never in the browser.
 - Export, deletion, the age check, the feedback form and the privacy policy are required before public launch (§12).
@@ -210,7 +210,7 @@ Visual identity (name, logo, colours, type) is decided in that design session.
 
 ## 11. Milestones
 
-- **M0, Foundations:** scaffold, Supabase project in US West, row-level security policies, GitHub Actions CI (typecheck and tests on every PR), Vercel preview deployments for every PR, catalog import workflow, search.
+- **M0, Foundations:** scaffold, Supabase project in US East, row-level security policies, GitHub Actions CI (typecheck and tests on every PR), Vercel preview deployments for every PR, catalog import workflow, search.
 - **M1, Scoring prototype:** a throwaway page applying §4.1–4.4 to pasted and synthetic Rankings. Then freeze the formula. Tuning checklist:
   - Soft bands: the `3` multiplier and `±1` cap (§4.2).
   - Comparison cap: 4, 5 or 6 (§4.1).
