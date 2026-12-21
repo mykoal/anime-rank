@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { admin, signedInClient, stack } from "./local-supabase";
+import { clearCatalog, signedInClient, stack } from "./local-supabase";
 import { serveRelease } from "./release-server";
 
 const moonBakery = {
@@ -39,16 +39,13 @@ const untitledFilm = {
   tags: [],
 };
 
-let user: SupabaseClient;
+let userClient: SupabaseClient;
 
 beforeAll(async () => {
-  user = await signedInClient();
+  userClient = await signedInClient();
 });
 
-beforeEach(async () => {
-  const { error } = await admin.from("anime").delete().gte("id", 0);
-  if (error) throw error;
-});
+beforeEach(clearCatalog);
 
 /** Runs the import the way the maintainer or a workflow does: as a command configured by its environment. */
 async function runImport(entries: object[], options?: { digest?: string }) {
@@ -71,8 +68,7 @@ async function runImport(entries: object[], options?: { digest?: string }) {
 }
 
 async function catalog() {
-  const { data, error } = await user.from("anime").select().order("title");
-  if (error) throw error;
+  const { data } = await userClient.from("anime").select().order("title").throwOnError();
   return data;
 }
 
@@ -179,4 +175,19 @@ test("a release that fails partway changes nothing", async () => {
 
   expect(ok).toBe(false);
   expect(await catalog()).toEqual(before);
+});
+
+// Replaced by the real merge rules in #6.
+test("a release that merges two Anime fails and changes nothing", async () => {
+  await runImport([moonBakery, untitledFilm]);
+  const before = await catalog();
+
+  const merged = { ...moonBakery, sources: [...moonBakery.sources, ...untitledFilm.sources] };
+  expect(await runImport([merged])).toMatchObject({ ok: false });
+  expect(await catalog()).toEqual(before);
+});
+
+test("a release where two entries share a source URL fails and adds nothing", async () => {
+  expect(await runImport([moonBakery, moonBakery])).toMatchObject({ ok: false });
+  expect(await catalog()).toEqual([]);
 });

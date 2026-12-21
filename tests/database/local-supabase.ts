@@ -9,6 +9,10 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 /** Bypasses row-level security. For arranging and cleaning up, not for checking behaviour. */
 export const admin = createClient(stack.url, stack.secretKey, options);
 
+export async function clearCatalog() {
+  await admin.from("anime").delete().gte("id", 0).throwOnError();
+}
+
 export function signedOutClient() {
   return createClient(stack.url, stack.publishableKey, options);
 }

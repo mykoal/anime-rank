@@ -15,6 +15,11 @@ $$;
 create function public.import_anime() returns table (added bigint, updated bigint, unchanged bigint)
 language plpgsql set search_path = '' set statement_timeout = '2min' as $$
 begin
+  -- Never true of a sound release. It would mean two imports ran at once and mixed their uploads.
+  if exists (select from (select unnest(source_urls) as url from public.anime_import) u group by url having count(*) > 1) then
+    raise exception 'Two entries in this release share a source URL';
+  end if;
+
   -- An uploaded entry matches an existing Anime if they share any source URL.
   create temp table matches on commit drop as
     select distinct uploaded.id as import_id, existing.id as anime_id
@@ -36,11 +41,7 @@ begin
          i.poster_url, i.thumbnail_url, i.source_urls, i.related_source_urls, i.external_score)
     from pg_temp.matches m join public.anime_import i on i.id = m.import_id
     where a.id = m.anime_id
-      and (a.title, a.synonyms, a.type, a.status, a.season, a.year, a.episodes, a.duration_seconds, a.studios, a.tags,
-           a.poster_url, a.thumbnail_url, a.source_urls, a.related_source_urls, a.external_score)
-        is distinct from
-          (i.title, i.synonyms, i.type, i.status, i.season, i.year, i.episodes, i.duration_seconds, i.studios, i.tags,
-           i.poster_url, i.thumbnail_url, i.source_urls, i.related_source_urls, i.external_score)
+      and to_jsonb(a) - array['id', 'retired_at'] is distinct from to_jsonb(i) - 'id'
     returning a.id
   ), added_anime as (
     insert into public.anime
