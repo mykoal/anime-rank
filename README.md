@@ -17,14 +17,21 @@ Then open http://localhost:3000.
 
 ```bash
 npm run typecheck
-npm test
+npm run db:start    # once; starts a local Supabase, which needs Docker running
+npm test            # or test:rules, test:database
 ```
 
-Both run in GitHub Actions on every pull request.
+All of them run in GitHub Actions on every pull request. The database tests only ever use the local Supabase, and they empty its catalog.
+
+After pulling new migrations, run `npx supabase migration up`. After writing one, also run `npm run db:types`. Stop the local Supabase with `npx supabase stop`.
 
 ## Hosted services
 
 Everything runs on free tiers. The app deploys to Vercel: `main` to production, and every pull request to its own preview. All deployments share one Supabase project in East US (North Virginia), `us-east-1`. [`vercel.json`](vercel.json) pins Vercel functions to `iad1`, the same AWS region ([ADR 0004](docs/adr/0004-us-hosting-for-us-audience.md)).
+
+### Catalog import
+
+`npm run import-catalog` loads a catalog release into the Supabase project named by its settings ([spec §6](docs/spec.md)). Running it again changes nothing. It can't yet handle a release that merges or splits Anime (#6): it stops and changes nothing.
 
 ### Settings
 
@@ -34,10 +41,12 @@ Everything runs on free tiers. The app deploys to Vercel: `main` to production, 
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local`, Vercel (Production and Preview) | No |
 | `SUPABASE_URL` (same value, for workflows) | GitHub Actions variable | No |
 | `SUPABASE_SECRET_KEY` | GitHub Actions secret, Vercel (Production) | **Yes** |
+| `CATALOG_RELEASE_URL` | Not set anywhere yet (#7) | No |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel (Production) | No |
 | `TURNSTILE_SECRET_KEY` | Vercel (Production) | **Yes** |
 
 - `SUPABASE_SECRET_KEY` is the "service key" in the spec. It bypasses row-level security, so it's never set for previews or in `.env.local`.
+- `CATALOG_RELEASE_URL` is the address of a GitHub release *record*, which holds the download link and its checksum: `https://api.github.com/repos/cedya77/anime-offline-database/releases/latest`.
 - Next.js puts every `NEXT_PUBLIC_` value in the browser bundle. Never give a secret that prefix.
 - Turnstile's real keys work only on the production address. Elsewhere, use [Cloudflare's test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
 - The Google client ID and secret are set only in Supabase, under Authentication → Sign In / Providers → Google.
@@ -45,7 +54,7 @@ Everything runs on free tiers. The app deploys to Vercel: `main` to production, 
 
 ### Database migrations
 
-Migrations go in `supabase/migrations/` (added with the first one) and are applied to the hosted project by hand, from an up-to-date `main`, after their pull request is merged. Never change the hosted schema in the dashboard, or later pushes will fail.
+Migrations go in `supabase/migrations/` and are applied to the hosted project by hand, from an up-to-date `main`, after their pull request is merged. Never change the hosted schema in the dashboard, or later pushes will fail.
 
 ```bash
 npx supabase login                         # once per machine
@@ -58,4 +67,7 @@ npx supabase db push --remote
 
 - `src/app/`: pages (Next.js App Router)
 - `src/components/ui/`: shadcn/ui components, added with `npx shadcn add <name>`
+- `scripts/`: commands run by hand or by a workflow
+- `supabase/`: local Supabase settings and database migrations
+- `tests/database/`: tests that run against the local Supabase
 - `src/rules/`: Placement and scoring rules, with [no framework imports](src/rules/README.md)
