@@ -41,7 +41,7 @@ A single "which did you like more?" question between the Anime being placed and 
 _Avoid_: Matchup, vote, duel
 
 **Too tough**:
-The Comparison answer that ends Placement immediately, putting the new Anime directly next to the one it was being compared with.
+The Comparison answer that ends Placement immediately, putting the new Anime directly below the one it was being compared with.
 _Avoid_: Tie, too close to call
 
 **Skip**:
@@ -52,7 +52,7 @@ _Avoid_: Pass
 Stepping back one Comparison inside an unfinished Placement. A finished Placement is changed only by Re-rank.
 
 **Re-rank**:
-Removing an Anime from the Ranking and running Placement again, optionally in a different Bucket.
+Running Placement again for an Anime already in the Ranking, optionally in a different Bucket. The Anime keeps its old position until the new Placement finishes.
 _Avoid_: Reorder, move, edit
 
 **Score**:

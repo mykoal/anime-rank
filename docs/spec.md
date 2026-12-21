@@ -6,6 +6,8 @@ Vocabulary follows [GLOSSARY.md](../GLOSSARY.md); capitalized terms (Anime, Buck
 
 ## 1. Problem and positioning
 
+anime-rank is built for users in the US first.
+
 Anime trackers ask for a 1–10 score, and everyone's 7 means something different. Their score is a guess made in isolation, and it drifts as taste changes. anime-rank borrows Beli's approach instead: put an Anime in a Bucket (Liked / Fine / Disliked), answer a few "which did you like more?" Comparisons, and let the resulting order produce the Score.
 
 The large incumbents (MyAnimeList, AniList, Kitsu, Anime-Planet) all use direct scores. Pairwise tools for anime exist (Moonsorter, Resorter), but as one-off sorters, not as an ongoing account. v1's job is to make the core loop feel good: find an Anime, place it, see your Ranking. Growth, social and import features come after (see ideas.md).
@@ -20,31 +22,28 @@ The large incumbents (MyAnimeList, AniList, Kitsu, Anime-Planet) all use direct 
 
 ## 3. v1 user flows
 
-1. **Welcome:** one screen for everyone, with a single "Continue with Google" button. There are no separate sign-up and log-in screens. A brand-new account lands on **Finish your profile** (Handle + birth month and year, §8). Nothing else is reachable without a completed Profile.
-2. **Search** for an Anime by title. Search matches the main title and all synonyms, and tolerates typos.
+1. **Welcome:** one screen for everyone, with a single "Continue with Google" button. There are no separate sign-up and log-in screens. A brand-new account lands on **Finish your profile**, which asks only for a Handle in v1. Nothing else is reachable without a completed Profile. (The age check is added before public launch, §12.)
+2. **Search** for an Anime by title. Search matches the main title and all synonyms, and tolerates typos (Postgres trigram matching). Anime are displayed by the dataset's main title, usually romaji, because the dataset doesn't mark which synonym is English. All search goes through one search function, so the matching method can be changed later without touching callers. No LLM is used for search.
 3. **Anime page** (signed-in only): poster, main title, synonyms, type, season and year, episode count, studios, related Anime. Actions:
    - Place it, if it isn't already in the Ranking.
    - Re-rank or remove it, if it is.
+   - Toggle Dropped or edit the private note at any time, if it is. Neither changes its position, so neither needs a Re-rank.
    - Add it to or remove it from the Watchlist.
 4. **Placement:**
    - Choose a Bucket.
    - Optionally tick Dropped.
    - Answer Comparisons until the position is fixed. Each one offers Undo, Skip and Too tough.
-   - The finished Placement is saved in one step (§4.4).
+   - The finished Placement is saved in one step (§4.5).
    - An optional private note can be added afterwards.
 5. **Ranking** (`/u/handle`, visible only to its owner in v1):
    - **Below 5 Ranked Anime:** a progress bar shows "Rank 5 to unlock your scores", and the Ranking shows only order (#1…#n) and Buckets.
    - **5–9 Ranked Anime:** every Score shows, with a small muted note: "Scores settle as you rank more."
    - **10 or more:** Scores show with no note.
    - Each row shows the poster, title, Score, Bucket and a Dropped badge.
-6. **Watchlist:** an unordered list of bookmarked Anime. Placing an Anime removes it from the Watchlist automatically.
-7. **Account settings:**
-   - Download all my data as JSON.
-   - Delete my account, which hard-deletes everything.
-8. **/about:**
-   - What this is, and full credit to the data sources (§6).
-   - A feedback and contact form.
-   - Linked from a muted "About" item in every page's footer.
+6. **Watchlist:** an unordered list of bookmarked Anime. Placing an Anime removes it from the Watchlist automatically. There is no "currently watching" or "on hold" status: an Anime is either on the Watchlist, in the Ranking, or neither.
+7. **/about:** what this is, and full credit to the data sources (§6). Linked from a muted "About" item in every page's footer.
+
+Account settings (JSON export, account deletion) and the feedback form come in the Public launch gate (§12).
 
 Logged-out visitors see a landing page and sign-in only.
 
@@ -65,7 +64,7 @@ The new Anime is compared only against Anime already in the chosen Bucket, order
 | New one is better | `hi = mid` |
 | Opponent is better | `lo = mid + 1` |
 | **Too tough** | Stop. Insert directly below the opponent (index `mid + 1`). |
-| **Skip** | Mark the opponent skipped and pick the unskipped index in `[lo, hi)` nearest to `mid`. If every index in the range is skipped, insert at `floor((lo + hi) / 2)`. |
+| **Skip** | Mark the opponent skipped and pick the unskipped index in `[lo, hi)` nearest to `mid`; when two are equally near, take the one above `mid` (the higher index, `mid + d`). If every index in the range is skipped, insert at `floor((lo + hi) / 2)`. |
 | **Undo** | Restore the state before the previous answer. Only works within the unfinished Placement. |
 
 - The opponent is always `mid = floor((lo + hi) / 2)`, unless a Skip changed it.
@@ -79,7 +78,12 @@ The new Anime is compared only against Anime already in the chosen Bucket, order
 
 **Unfinished Placements are never saved.** Placement state lives on the device. Closing the tab discards it, and no Comparisons are recorded.
 
-**Re-rank** removes the Ranked Anime, then starts a fresh Placement, with the Bucket and Dropped flag editable. Earlier Comparisons are kept as history. There is no manual reordering ([ADR 0002](adr/0002-store-order-derive-scores.md)).
+**Re-rank** runs a fresh Placement for an Anime already in the Ranking, with the Bucket and Dropped flag editable.
+- The existing Ranked Anime **stays where it is until the new Placement finishes**, so abandoning a Re-rank changes nothing.
+- The Anime is never its own opponent: Comparisons run against the chosen Bucket with that Anime left out, and the resulting index is relative to that list.
+- On finish, the finish-Placement function swaps the old position for the new one atomically (§4.5).
+- A rewatch is just a Re-rank; rewatches aren't tracked separately.
+- Earlier Comparisons are kept as history. There is no manual reordering ([ADR 0002](adr/0002-store-order-derive-scores.md)).
 
 ### 4.2 Score bands ("soft bands")
 
@@ -130,19 +134,20 @@ Both thresholds (unlock 5, settle 10) are config values, and the M1 prototype ch
 - **Comparison:** every answer, including Skips and Too tough, with both Anime, the outcome, the time, and the Placement it belonged to.
 - **Scores:** never stored as truth. They may be cached later for community features.
 
-Finishing a Placement calls a single Postgres function (RPC). In one transaction it checks the user owns the row, shifts the existing positions in the Bucket, inserts the Ranked Anime, writes its Comparisons, and removes the Anime from the Watchlist. Clients never write positions directly. That keeps web and a future iPhone app consistent.
+**Removing** an Anime deletes its Ranked Anime (closing the gap in its Bucket) but keeps its Comparisons as history, the same as Re-rank. Only account deletion removes Comparisons.
+
+Finishing a Placement calls a single Postgres function (RPC). In one transaction it checks the user owns the row; for a Re-rank, removes the Anime's old position (closing the gap in its old Bucket); shifts the existing positions in the target Bucket; inserts the Ranked Anime; writes its Comparisons; and removes the Anime from the Watchlist. A Re-rank is therefore never visible half-done. Clients never write positions directly. That keeps web and a future iPhone app consistent.
 
 ## 5. Data model (plain terms)
 
 | Entity | Holds | Who can read and write |
 |---|---|---|
-| Profile | Handle (unique, permanent in v1), birth month and year, age-verified flag, visibility (always `private` in v1), created-at | Owner |
-| Anime | Catalog fields: titles, synonyms, type, status, season and year, episodes, duration, studios, tags, poster and thumbnail URLs, source URLs (including MAL and AniList IDs), related-Anime links, external score (stored, never shown), retired-at | Everyone signed in (read only) |
-| Ranked Anime | See §4.5 | Owner, through the RPC |
+| Profile | Handle (unique, permanent in v1), visibility (always `private` in v1), created-at. Birth month and year are added by the launch gate (§12). | Owner |
+| Anime | Catalog fields: titles, synonyms, type, status, season and year, episodes, duration, studios, tags, poster and thumbnail URLs, source URLs (including MAL and AniList IDs), related-Anime links, external score (stored, never shown: showing other sites' scores would anchor users' Comparisons; kept only as a possible hidden sort order), retired-at | Everyone signed in (read only) |
+| Ranked Anime | See §4.5 | Owner. Bucket and position change only through the finish-Placement and remove functions; Dropped and the note are updated directly. |
 | Placement | Who, which Anime, Bucket, finished-at | Owner |
 | Comparison | See §4.5 | Owner, insert-only |
 | Watchlist item | Anime, added-at | Owner |
-| Feedback | Message, optional reply email, user (nullable), created-at | Insert: anyone who passes Turnstile; read: admin only |
 
 Row-level security is enabled on every table.
 
@@ -157,29 +162,22 @@ Row-level security is enabled on every table.
 - **Insert and update only. The import never deletes.**
 - **Licence:** the catalog lives in its own tables, separate from user data, which keeps us closer to a collective database than to a modified derivative database. /about carries the ODbL notice: "Contains information from anime-offline-database, which is made available under the Open Database License (ODbL)", crediting both the original manami-project repository and the cedya77 fork.
 - **Storage:** we keep our own trimmed copy of the catalog (about 42k rows), because search needs it locally. Only the fields in §5 are kept (no producers). Estimated at 30–80 MB including the search index, well under the free 500 MB. The first import PR reports the measured size, and trimming tags is the first lever if needed.
-- **Images:** poster URLs from the dataset are shown as-is (they point to source-site CDNs), with no rehosting and a placeholder when an image fails to load.
+- **Images:** poster URLs from the dataset are shown as-is (they point to source-site CDNs), with no rehosting and a placeholder when an image fails to load. Whether hotlinking those posters is acceptable for a public site is reviewed in the launch gate (§12).
 
 ## 7. Auth
 
 - **Provider:** Google OAuth only. There are no passwords and no email sign-in, so we send no auth emails and need no email provider. Email magic links are a later option (see ideas.md); Sign in with Apple ships with the iPhone app.
 - **Session:** long-lived, around 30-day refresh, so returning users rarely need a new link.
 - **One entry path.** The Welcome screen is the only way in, for new and returning users alike. Continuing with Google creates the account if it doesn't exist.
-- **Finish your profile.** Any signed-in user without a Profile is sent to this step before anything else. It asks for a Handle (uniqueness checked live) and birth month and year.
-  - **16 or older:** the Profile is created.
-  - **Under 16 (§8):** the auth user is deleted immediately and a message is shown. Their email existed only for those few seconds, and nothing else is kept.
-- **Birthday is never read from Google.** That needs a sensitive OAuth permission, which brings Google's app-verification review and a "wants to see your birthday" consent prompt that puts people off. It also returns the full date, more than we keep.
+- **Finish your profile.** Any signed-in user without a Profile is sent to this step before anything else. In v1 it asks only for a Handle (uniqueness checked live). The age check joins this step in the launch gate (§12).
 
 ## 8. Privacy and security baseline
 
-- **Collected:** email (by Supabase auth), Handle, birth month and year, and the user's own Ranking data. Nothing else.
-- **Age check:** birth month and year are collected to confirm users are 16 or older, and for future birthday-month features. The privacy policy names both purposes. The age check assumes the last day of the birth month, which is the most conservative reading. If we learn an account belongs to someone under 16, we delete it.
-- **Hosting:** Supabase project in an EU region, with Vercel functions pinned to a nearby region.
+- **Collected:** email (by Supabase auth, from Google), Handle, and the user's own Ranking data. Birth month and year are added by the launch gate (§12). Nothing else.
+- **Hosting:** Supabase project in **US West**, with Vercel functions pinned to a nearby US West region, because the audience is US users ([ADR 0004](adr/0004-us-hosting-for-us-audience.md)). Anyone signing up from elsewhere has their data processed in the US; within reason, we still follow the rules of their region (e.g. GDPR basics: export, deletion, no tracking). The privacy policy (§12) says so and relies on Supabase's and Vercel's data processing agreements.
 - **Cookies:** only strictly necessary auth cookies. No analytics or tracking cookies, so no cookie banner. Any later analytics must be cookieless.
-- **Deletion:** self-serve account deletion that really deletes everything, not a soft delete. Feedback rows from that user are deleted too.
-- **Export:** self-serve JSON export of the profile, Ranking, Comparisons and Watchlist.
 - **Database access:** row-level security on every table. The service key is used only in the import workflow and in server code, never in the browser.
-- **Bot protection:** Cloudflare Turnstile on the feedback form.
-- **Before public launch:** a privacy policy and terms page, reviewed against a reputable template.
+- Export, deletion, the age check, the feedback form and the privacy policy are required before public launch (§12).
 
 ## 9. iPhone-readiness rules
 
@@ -194,22 +192,45 @@ The UI uses shadcn/ui and Tailwind.
 - **Layout:** mobile-first; every screen works one-handed on a phone first.
 - **Installable on a phone:** a web app manifest and icons, so the site can be added to an iPhone home screen. No offline mode.
 - **Theme:** dark by default, light available.
-- **Comparison screen:** two poster cards (the new Anime vs the opponent), tap to choose. Undo, Skip and Too tough sit below, with "≈ N questions left". On desktop, ← and → keys choose.
+- **Comparison screen:** two poster cards (the new Anime vs the opponent), tap to choose. Undo, Skip and Too tough sit below, with an optional progress hint (§4.1). On desktop, ← and → keys choose.
 - **Ranking:** a single list sorted by Score (by Bucket then position before unlock), with a sticky search bar.
 
 Visual identity (name, logo, colours, type) is decided in that design session.
 
 ## 11. Milestones
 
-- **M0, Foundations:** scaffold, Supabase project in the EU, row-level security policies, catalog import workflow, search.
-- **M1, Scoring prototype:** a throwaway page applying §4.2–4.3 to pasted and synthetic Rankings, to tune the multiplier and cap. Then freeze the formula.
+- **M0, Foundations:** scaffold, Supabase project in US West, row-level security policies, GitHub Actions CI (typecheck and tests on every PR), Vercel preview deployments for every PR, catalog import workflow, search.
+- **M1, Scoring prototype:** a throwaway page applying §4.1–4.4 to pasted and synthetic Rankings. Then freeze the formula. Tuning checklist:
+  - Soft bands: the `3` multiplier and `±1` cap (§4.2).
+  - Comparison cap: 4, 5 or 6 (§4.1).
+  - Unlock and settle thresholds: 5 and 10 (§4.4).
+  - With few Anime in a Bucket, do low Fine scores (e.g. 3.2) feel wrong? If so, consider narrowing a Bucket's spread while it holds few Anime.
 - **M2, Core loop:** auth and profile gate, Anime page, Placement (with Undo, Skip, Too tough), the finish-Placement function, Ranking view with unlock, Re-rank and remove, Watchlist.
-- **M3, Account and trust:** JSON export, account deletion, /about with credits and the feedback form, privacy policy.
+- **M3, Public launch gate:** everything in §12.
 - **M4, Polish:** front-end design pass, installable-app manifest, QA of search relevance.
+
+/about with data credits ships in M2, since the licence requires it from the first deployment anyone else can see.
 
 Each milestone is split into GitHub issues, one PR each, about 200 changed lines (CLAUDE.md).
 
-## 12. Out of scope for v1
+## 12. Public launch gate
+
+v1 can be built and used privately (by you and invited testers) without these. **No public launch until every item is done.**
+
+- **Age check (16+).** Finish your profile also asks for birth month and year.
+  - The check assumes the last day of the birth month, the most conservative reading.
+  - Under 16: the auth user is deleted immediately and a message is shown. Their email existed only for those seconds, and nothing else is kept.
+  - Birth month and year are stored for the age check and future birthday-month features; the privacy policy names both purposes.
+  - Birthday is never read from Google: that needs a sensitive OAuth permission, which brings Google's app-verification review and a consent prompt that puts people off, and it returns the full date, more than we keep.
+  - Existing tester accounts are asked once, on next sign-in.
+  - If we learn an account belongs to someone under 16, we delete it.
+- **JSON export:** self-serve download of the Profile, Ranking, Comparisons and Watchlist.
+- **Account deletion:** self-serve, really deletes everything (not a soft delete), including that user's feedback.
+- **Feedback form with Turnstile:** on /about. Stored in a Feedback table (message, optional reply email, user if signed in, created-at). Anyone who passes Cloudflare Turnstile can insert; only the admin can read.
+- **Privacy policy and terms:** reviewed against a reputable template. Covers what's collected, US hosting (§8), no tracking cookies, the age requirement, export and deletion.
+- **Poster-hotlinking review:** decide whether showing posters straight from source-site CDNs (§6) is acceptable for a public site, or whether to switch to a placeholder, a different source, or another approach.
+
+## 13. Out of scope for v1
 
 Everything in [docs/ideas.md](ideas.md), notably:
 - MyAnimeList and AniList import (v1.1, first growth lever)
@@ -221,3 +242,5 @@ Everything in [docs/ideas.md](ideas.md), notably:
 - Franchise grouping
 - The iPhone app
 - Streaming integrations
+- Watching and On Hold statuses
+- Handle renames

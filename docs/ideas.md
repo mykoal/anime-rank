@@ -15,7 +15,7 @@ A running list of everything deliberately left out of v1. v1 should be built so 
 ## Growth and onboarding
 
 - SEO and AI-search optimization for the app itself: landing pages, structured data, sitemap, `llms.txt`.
-- An onboarding grid to reach the 10-Anime score unlock faster: pick favourite genres (from a curated allowlist of the dataset's tags), then tap the ones you've seen. The dataset has no popularity field, so tiles are ordered by its aggregated external score, used only as a sort order and never shown.
+- An onboarding grid to reach the 5-Anime score unlock faster: pick favourite genres (from a curated allowlist of the dataset's tags), then tap the ones you've seen. The dataset has no popularity field, so tiles are ordered by its aggregated external score, used only as a sort order and never shown.
 - A guest demo of Placement before signing up.
 - Email magic-link sign-in, for people without (or avoiding) a Google account. Dropped from v1 to avoid needing an email provider and daily send caps. If added, it needs a free SMTP provider (e.g. Brevo, 300/day), with a daily budget split between logins and new signups so a signup surge can't lock out returning users.
 - Outreach to anime content creators once the product has taken shape.
@@ -41,9 +41,10 @@ A running list of everything deliberately left out of v1. v1 should be built so 
 ## Catalog and display
 
 - Franchise grouping in the list view, built from the dataset's related-Anime links.
+- Handle renames (Handles are permanent in v1).
 - Filtering the Ranking by type (TV, movie, OVA…) without changing Scores.
 - English-title display preference, which needs a data source with labelled English titles.
-- Discovery search by description or theme ("dark fantasy with time loops"), as opposed to title search.
+- Discovery search by description or theme ("dark fantasy with time loops"), as opposed to title search. Can be done without an LLM per query: catalog embeddings computed once (pgvector), queries embedded by a small built-in model such as Supabase's.
 
 ## Platforms and integrations
 
