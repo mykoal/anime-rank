@@ -84,4 +84,5 @@ for (let start = 0; start < anime.length; start += BATCH_SIZE) {
   await supabase.from("anime_import").insert(anime.slice(start, start + BATCH_SIZE)).throwOnError();
 }
 const { data } = await supabase.rpc("import_anime").single().throwOnError();
-console.log(`Catalog import: ${data.added} added, ${data.updated} updated, ${data.unchanged} unchanged`);
+const counts = (["added", "updated", "unchanged", "retired", "restored"] as const).map((name) => `${data[name]} ${name}`);
+console.log(`Catalog import: ${counts.join(", ")}`);

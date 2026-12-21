@@ -62,7 +62,7 @@ export type Database = {
                            },
 "import_anime":
 { Args: Record<PropertyKey, never>; Returns: {
-              "added": number,"unchanged": number,"updated": number
+              "added": number,"restored": number,"retired": number,"unchanged": number,"updated": number
             }[]
                            }
           }

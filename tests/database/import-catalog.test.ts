@@ -47,6 +47,11 @@ beforeAll(async () => {
 
 beforeEach(clearCatalog);
 
+/** A bare entry whose source URLs are told apart by number. */
+function entry(title: string, ...sources: number[]) {
+  return { ...untitledFilm, title, sources: sources.map((n) => `https://anilist.co/anime/${n}`) };
+}
+
 /** Runs the import the way the maintainer or a workflow does: as a command configured by its environment. */
 async function runImport(entries: object[], options?: { digest?: string }) {
   const release = await serveRelease(entries, options);
@@ -70,6 +75,13 @@ async function runImport(entries: object[], options?: { digest?: string }) {
 async function catalog() {
   const { data } = await userClient.from("anime").select().order("title").throwOnError();
   return data;
+}
+
+/** Each Anime's ID and whether it's retired, by title. */
+async function identities() {
+  return Object.fromEntries(
+    (await catalog()).map(({ id, title, retired_at }) => [title, { id, retired: retired_at !== null }]),
+  );
 }
 
 test("a release fills the catalog with each Anime's details", async () => {
@@ -177,17 +189,99 @@ test("a release that fails partway changes nothing", async () => {
   expect(await catalog()).toEqual(before);
 });
 
-// Replaced by the real merge rules in #6.
-test("a release that merges two Anime fails and changes nothing", async () => {
-  await runImport([moonBakery, untitledFilm]);
-  const before = await catalog();
-
-  const merged = { ...moonBakery, sources: [...moonBakery.sources, ...untitledFilm.sources] };
-  expect(await runImport([merged])).toMatchObject({ ok: false });
-  expect(await catalog()).toEqual(before);
-});
-
 test("a release where two entries share a source URL fails and adds nothing", async () => {
   expect(await runImport([moonBakery, moonBakery])).toMatchObject({ ok: false });
   expect(await catalog()).toEqual([]);
+});
+
+test("an Anime that no entry matches is retired and keeps its details", async () => {
+  await runImport([moonBakery, untitledFilm]);
+  const [bakery, film] = await catalog();
+
+  const { output } = await runImport([untitledFilm]);
+
+  expect(output).toContain("0 added, 0 updated, 1 unchanged, 1 retired");
+  expect(await catalog()).toEqual([{ ...bakery, retired_at: expect.any(String) }, film]);
+});
+
+test("an entry matching two Anime updates the older one and retires the other, for good", async () => {
+  await runImport([entry("Older", 1), entry("Newer", 2, 3)]);
+  const before = await identities();
+  const release = [entry("Merged", 1, 2, 3)];
+
+  expect((await runImport(release)).output).toContain("0 added, 1 updated, 0 unchanged, 1 retired");
+  const merged = await catalog();
+  expect(await identities()).toEqual({
+    Merged: { id: before.Older.id, retired: false },
+    Newer: { id: before.Newer.id, retired: true },
+  });
+
+  expect((await runImport(release)).output).toContain("0 added, 0 updated, 1 unchanged, 0 retired");
+  expect(await catalog()).toEqual(merged);
+});
+
+test("a Retired Anime that reappears is restored with its original ID", async () => {
+  await runImport([moonBakery, untitledFilm]);
+  const before = await catalog();
+  await runImport([untitledFilm]);
+
+  const { output } = await runImport([moonBakery, untitledFilm]);
+
+  expect(output).toContain("0 added, 0 updated, 1 unchanged, 0 retired, 1 restored");
+  expect(await catalog()).toEqual(before);
+});
+
+test("an entry matching an active Anime and an older Retired Anime leaves the older one retired", async () => {
+  await runImport([entry("Older", 1), entry("Newer", 2)]);
+  await runImport([entry("Newer", 2)]);
+  const before = await identities();
+
+  await runImport([entry("Both", 1, 2)]);
+
+  expect(await identities()).toEqual({ Older: before.Older, Both: before.Newer });
+});
+
+test("when two entries match one Anime, the one sharing more source URLs keeps the ID", async () => {
+  await runImport([entry("Whole", 1, 2, 3)]);
+  const { Whole: whole } = await identities();
+  const release = [entry("Smaller part", 1), entry("Larger part", 2, 3)];
+
+  expect((await runImport(release)).output).toContain("1 added, 1 updated, 0 unchanged, 0 retired, 0 restored");
+  const split = await catalog();
+  expect(await identities()).toEqual({
+    "Larger part": { id: whole.id, retired: false },
+    "Smaller part": { id: expect.any(Number), retired: false },
+  });
+
+  expect((await runImport(release)).output).toContain("0 added, 0 updated, 2 unchanged, 0 retired, 0 restored");
+  expect(await catalog()).toEqual(split);
+});
+
+test("tied splits are settled the same way whatever order the release lists the entries in", async () => {
+  const numbers = [...Array(10).keys()];
+  const wholes = numbers.map((n) => entry(`Whole ${n}`, n, n + 10));
+  const parts = numbers.flatMap((n) => [entry(`Part ${n}a`, n), entry(`Part ${n}b`, n + 10)]);
+
+  const titlesKeepingIds = [];
+  for (const release of [parts, parts.toReversed()]) {
+    await clearCatalog();
+    await runImport(wholes);
+    const wholeIds = (await catalog()).map(({ id }) => id);
+    await runImport(release);
+    titlesKeepingIds.push((await catalog()).filter(({ id }) => wholeIds.includes(id)).map(({ title }) => title));
+  }
+
+  expect(titlesKeepingIds[0]).toHaveLength(10);
+  expect(titlesKeepingIds[1]).toEqual(titlesKeepingIds[0]);
+});
+
+test("an Anime retired by a merge comes back when the merge is split again", async () => {
+  await runImport([entry("Older", 2), entry("Newer", 1)]);
+  const before = await catalog();
+  await runImport([entry("Merged", 1, 2)]);
+
+  const { output } = await runImport([entry("Older", 2), entry("Newer", 1)]);
+
+  expect(output).toContain("0 added, 1 updated, 0 unchanged, 0 retired, 1 restored");
+  expect(await catalog()).toEqual(before);
 });
