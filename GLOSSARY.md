@@ -11,7 +11,7 @@ One entry in the anime-offline-database catalog: a single season, cour, movie, O
 _Avoid_: Show, series, title, entry
 
 **Retired Anime**:
-An Anime that has disappeared from, or been merged in, the upstream catalog. It stays in every Ranking that holds it.
+An Anime that has disappeared from, or been merged in, the upstream catalog. It stays in every Ranking that holds it, and is restored with the same ID if it reappears upstream or the merge is undone.
 _Avoid_: Deleted, dead entry
 
 **Franchise**:
