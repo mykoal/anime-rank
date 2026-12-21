@@ -10,7 +10,12 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:rules": "vitest run --project rules",
+    "test:database": "vitest run --project database",
+    "db:start": "supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
+    "db:types": "supabase gen types typescript > src/lib/database.types.ts",
+    "import-catalog": "node scripts/import-catalog.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
