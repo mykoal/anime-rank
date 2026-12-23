@@ -53,11 +53,16 @@ function entry(title: string, ...sources: number[]) {
 }
 
 /** Runs the import the way the maintainer or a workflow does: as a command configured by its environment. */
-async function runImport(entries: object[], options?: { digest?: string }) {
+async function runImport(
+  entries: object[],
+  options?: Parameters<typeof serveRelease>[1],
+  extraEnv?: Record<string, string>,
+) {
   const release = await serveRelease(entries, options);
   try {
     const env = {
       ...process.env,
+      ...extraEnv,
       CATALOG_RELEASE_URL: release.url,
       SUPABASE_URL: stack.url,
       SUPABASE_SECRET_KEY: stack.secretKey,
@@ -151,6 +156,24 @@ test("a release that doesn't match its checksum fails and changes nothing", asyn
   expect(ok).toBe(false);
   expect(output).toContain("doesn't match its checksum");
   expect(await catalog()).toEqual(before);
+});
+
+test("a release whose file can't be downloaded fails and changes nothing", async () => {
+  await runImport([moonBakery]);
+  const before = await catalog();
+
+  const { ok, output } = await runImport([untitledFilm], { fileStatus: 503 });
+
+  expect(ok).toBe(false);
+  expect(output).toContain("answered 503");
+  expect(await catalog()).toEqual(before);
+});
+
+test("the release record is requested with the GitHub token when one is given", async () => {
+  const { ok } = await runImport([moonBakery], { token: "workflow-token" }, { GITHUB_TOKEN: "workflow-token" });
+
+  expect(ok).toBe(true);
+  expect(await identities()).toEqual({ "Moon Bakery": { id: expect.any(Number), retired: false } });
 });
 
 test("an entry sharing any source URL updates the existing Anime, which keeps its ID", async () => {

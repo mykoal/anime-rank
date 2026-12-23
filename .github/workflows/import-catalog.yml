@@ -1,0 +1,33 @@
+name: Import catalog
+
+# Keeps the hosted catalog current (docs/spec.md §6). Settings are described in the README.
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC; upstream usually publishes on Sundays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two imports at once would share the staging table, so a second run waits for the first.
+concurrency:
+  group: import-catalog
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run import-catalog
+        env:
+          CATALOG_RELEASE_URL: ${{ vars.CATALOG_RELEASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}

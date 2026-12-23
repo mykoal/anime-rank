@@ -3,14 +3,21 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { zstdCompressSync } from "node:zlib";
 
-/** Serves made-up entries the way GitHub serves a catalog release: a release record that points at the file. */
-export async function serveRelease(entries: object[], { digest }: { digest?: string } = {}) {
+/**
+ * Serves made-up entries the way GitHub serves a catalog release: a release record that points at the file.
+ * With a token, the record is refused to requests that don't carry it, as GitHub does once a runner is rate-limited.
+ */
+export async function serveRelease(
+  entries: object[],
+  { digest, fileStatus = 200, token }: { digest?: string; fileStatus?: number; token?: string } = {},
+) {
   const lines = [{ lastUpdate: "2026-12-13" }, ...entries].map((line) => JSON.stringify(line));
   const file = zstdCompressSync(lines.join("\n") + "\n");
   const sha256 = createHash("sha256").update(file).digest("hex");
 
   const server = createServer((request, response) => {
-    if (request.url === "/catalog.jsonl.zst") return response.end(file);
+    if (request.url === "/catalog.jsonl.zst") return response.writeHead(fileStatus).end(file);
+    if (token && request.headers.authorization !== `Bearer ${token}`) return response.writeHead(403).end();
     response.setHeader("content-type", "application/json");
     response.end(
       JSON.stringify({
