@@ -285,3 +285,78 @@ test("an Anime retired by a merge comes back when the merge is split again", asy
   expect(output).toContain("0 added, 1 updated, 0 unchanged, 0 retired, 1 restored");
   expect(await catalog()).toEqual(before);
 });
+
+test("an Anime retired by a merge comes back when an uneven merge is split again", async () => {
+  await runImport([entry("Season 1", 1), entry("Season 2", 2, 3)]);
+  const before = await catalog();
+  await runImport([entry("Merged", 1, 2, 3)]);
+
+  const { output } = await runImport([entry("Season 1", 1), entry("Season 2", 2, 3)]);
+
+  expect(output).toContain("0 added, 1 updated, 0 unchanged, 0 retired, 1 restored");
+  expect(await catalog()).toEqual(before);
+  expect((await runImport([entry("Season 1", 1), entry("Season 2", 2, 3)])).output).toContain(
+    "0 added, 0 updated, 2 unchanged, 0 retired, 0 restored",
+  );
+});
+
+test("a merge that is only partly undone keeps the merged Anime and restores only what split off", async () => {
+  await runImport([entry("First", 1), entry("Second", 2, 3), entry("Third", 4)]);
+  const ids = await identities();
+  await runImport([entry("Merged", 1, 2, 3, 4)]);
+  const release = [entry("Still merged", 1, 2, 3), entry("Third", 4)];
+
+  expect((await runImport(release)).output).toContain("0 added, 1 updated, 0 unchanged, 0 retired, 1 restored");
+  expect(await identities()).toEqual({
+    "Still merged": ids.First,
+    Second: { id: ids.Second.id, retired: true },
+    Third: ids.Third,
+  });
+  expect((await runImport(release)).output).toContain("0 added, 0 updated, 2 unchanged, 0 retired, 0 restored");
+});
+
+test("a merge still in place keeps the merged-away Anime retired, even when the merged entry loses a URL", async () => {
+  await runImport([entry("Older", 1), entry("Newer", 2, 3)]);
+  const ids = await identities();
+  await runImport([entry("Merged", 1, 2, 3)]);
+
+  await runImport([entry("Merged", 2, 3)]);
+
+  expect(await identities()).toEqual({
+    Merged: { id: ids.Older.id, retired: false },
+    Newer: { id: ids.Newer.id, retired: true },
+  });
+});
+
+test("in a split, an equal share of a Retired Anime's URLs isn't enough to restore it", async () => {
+  const parts = [entry("Part", 3), entry("Larger part", 1, 2)];
+  for (const release of [parts, parts.toReversed()]) {
+    await clearCatalog();
+    await runImport([entry("Older", 3), entry("Newer", 1, 2, 4)]);
+    const ids = await identities();
+    await runImport([entry("Merged", 1, 2, 3)]);
+
+    await runImport(release);
+
+    expect(await identities()).toEqual({
+      "Larger part": { id: ids.Older.id, retired: false },
+      Newer: { id: ids.Newer.id, retired: true },
+      Part: { id: expect.not.toBeOneOf([ids.Older.id, ids.Newer.id]), retired: false },
+    });
+  }
+});
+
+// Upstream often merges duplicates and leaves a one-source leftover behind. The leftover must not take the older ID.
+test("a merge that leaves a leftover entry behind still goes to the older Anime", async () => {
+  await runImport([entry("Older", 1), entry("Newer", 2, 3, 4)]);
+  const ids = await identities();
+
+  const { output } = await runImport([entry("Merged", 1, 2, 3), entry("Leftover", 4)]);
+
+  expect(output).toContain("1 added, 1 updated, 0 unchanged, 1 retired, 0 restored");
+  expect(await identities()).toEqual({
+    Merged: ids.Older,
+    Newer: { id: ids.Newer.id, retired: true },
+    Leftover: { id: expect.not.toBeOneOf([ids.Older.id, ids.Newer.id]), retired: false },
+  });
+});
