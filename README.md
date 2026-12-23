@@ -31,7 +31,7 @@ Everything runs on free tiers. The app deploys to Vercel: `main` to production, 
 
 ### Catalog import
 
-`npm run import-catalog` loads a catalog release into the Supabase project named by its settings ([spec §6](docs/spec.md)). Running it again changes nothing. It can't yet handle a release that merges or splits Anime (#6): it stops and changes nothing.
+`npm run import-catalog` loads a catalog release into the Supabase project named by its settings ([spec §6](docs/spec.md)). Running it again changes nothing. It never deletes an Anime: one that leaves the catalog, or is merged into another, is marked retired and keeps its ID.
 
 ### Settings
 
