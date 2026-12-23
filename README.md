@@ -44,11 +44,12 @@ The [Import catalog](.github/workflows/import-catalog.yml) workflow runs it agai
 | `SUPABASE_URL` (same value, for workflows) | GitHub Actions variable | No |
 | `SUPABASE_SECRET_KEY` | GitHub Actions secret, Vercel (Production) | **Yes** |
 | `CATALOG_RELEASE_URL` | GitHub Actions variable | No |
+| `GITHUB_TOKEN` (optional, for the import) | Provided by GitHub Actions | Yes |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel (Production) | No |
 | `TURNSTILE_SECRET_KEY` | Vercel (Production) | **Yes** |
 
 - `SUPABASE_SECRET_KEY` is the "service key" in the spec. It bypasses row-level security, so it's never set for previews or in `.env.local`.
-- `CATALOG_RELEASE_URL` is the address of a GitHub release *record*, which holds the download link and its checksum: `https://api.github.com/repos/cedya77/anime-offline-database/releases/latest`. The import sends `GITHUB_TOKEN` with that request when it's set, as the workflow does, so GitHub doesn't rate-limit it.
+- `CATALOG_RELEASE_URL` is the address of a GitHub release *record*, which holds the download link and its checksum: `https://api.github.com/repos/cedya77/anime-offline-database/releases/latest`. The import sends `GITHUB_TOKEN` with that request, so GitHub doesn't rate-limit it.
 - Next.js puts every `NEXT_PUBLIC_` value in the browser bundle. Never give a secret that prefix.
 - Turnstile's real keys work only on the production address. Elsewhere, use [Cloudflare's test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
 - The Google client ID and secret are set only in Supabase, under Authentication → Sign In / Providers → Google.

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { clearCatalog, signedInClient, stack } from "./local-supabase";
-import { serveRelease } from "./release-server";
+import { type ReleaseOptions, serveRelease } from "./release-server";
 
 const moonBakery = {
   sources: ["https://anilist.co/anime/901", "https://myanimelist.net/anime/801"],
@@ -52,17 +52,16 @@ function entry(title: string, ...sources: number[]) {
   return { ...untitledFilm, title, sources: sources.map((n) => `https://anilist.co/anime/${n}`) };
 }
 
-/** Runs the import the way the maintainer or a workflow does: as a command configured by its environment. */
-async function runImport(
-  entries: object[],
-  options?: Parameters<typeof serveRelease>[1],
-  extraEnv?: Record<string, string>,
-) {
+/**
+ * Runs the import the way the maintainer or a workflow does: as a command configured by its environment.
+ * Options are passed to the release server; a token is also given to the import, as a workflow's GITHUB_TOKEN.
+ */
+async function runImport(entries: object[], options: ReleaseOptions = {}) {
   const release = await serveRelease(entries, options);
   try {
     const env = {
       ...process.env,
-      ...extraEnv,
+      ...(options.token && { GITHUB_TOKEN: options.token }),
       CATALOG_RELEASE_URL: release.url,
       SUPABASE_URL: stack.url,
       SUPABASE_SECRET_KEY: stack.secretKey,
@@ -170,7 +169,7 @@ test("a release whose file can't be downloaded fails and changes nothing", async
 });
 
 test("the release record is requested with the GitHub token when one is given", async () => {
-  const { ok } = await runImport([moonBakery], { token: "workflow-token" }, { GITHUB_TOKEN: "workflow-token" });
+  const { ok } = await runImport([moonBakery], { token: "workflow-token" });
 
   expect(ok).toBe(true);
   expect(await identities()).toEqual({ "Moon Bakery": { id: expect.any(Number), retired: false } });
