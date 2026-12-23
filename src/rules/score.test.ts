@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import type { ScoringConfig } from "./config";
+import { describe, expect, test } from "vitest";
+import { type ScoringConfig, scoringConfig } from "./config";
 import { type Bucket, type BucketCounts, displayScore, score, scoreBands, scoreStatus } from "./score";
 
 // The top and bottom Liked Anime in the worked example, docs/spec.md §4.3.
@@ -8,10 +8,11 @@ test("a Score is displayed to one decimal", () => {
   expect(displayScore(6.0389)).toBe("6.0");
 });
 
+const workedExample = { liked: 12, fine: 6, disliked: 2 };
+
 test("the worked example: 12 Liked, 6 Fine and 2 Disliked", () => {
-  const ranking = { liked: 12, fine: 6, disliked: 2 };
-  const shown = (bucket: "liked" | "fine" | "disliked", position: number) =>
-    displayScore(score(ranking, bucket, position));
+  const shown = (bucket: Bucket, position: number) =>
+    displayScore(score(workedExample, bucket, position));
 
   expect(shown("liked", 0)).toBe("9.8");
   expect(shown("liked", 11)).toBe("6.0");
@@ -21,66 +22,78 @@ test("the worked example: 12 Liked, 6 Fine and 2 Disliked", () => {
   expect(shown("disliked", 1)).toBe("0.7");
 });
 
+test("an empty Ranking has the default bands, a third of the scale each", () => {
+  const { fine } = scoreBands({ liked: 0, fine: 0, disliked: 0 });
+  expect(fine.bottom).toBeCloseTo(3.3333, 3);
+  expect(fine.top).toBeCloseTo(6.6667, 3);
+});
+
 const buckets: Bucket[] = ["liked", "fine", "disliked"];
 
-/** Every mix of up to `max` Anime per Bucket, leaving out the empty Ranking. */
+/** Every mix of up to `max` Anime per Bucket, the empty Ranking included. */
 function everyMix(max: number): BucketCounts[] {
   const mixes: BucketCounts[] = [];
   for (let liked = 0; liked <= max; liked++)
     for (let fine = 0; fine <= max; fine++)
-      for (let disliked = 0; disliked <= max; disliked++)
-        if (liked + fine + disliked > 0) mixes.push({ liked, fine, disliked });
+      for (let disliked = 0; disliked <= max; disliked++) mixes.push({ liked, fine, disliked });
   return mixes;
 }
 
-const scoresIn = (counts: BucketCounts, bucket: Bucket) =>
-  Array.from({ length: counts[bucket] }, (_, position) => score(counts, bucket, position));
+const tuned: ScoringConfig = { bandMultiplier: 2, bandCap: 0.5, unlockAt: 3, settledAt: 6 };
 
-test("order within a Bucket is strict, for any mix of Buckets", () => {
-  for (const counts of everyMix(12))
-    for (const bucket of buckets) {
-      const scores = scoresIn(counts, bucket);
-      for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeLessThan(scores[i - 1]);
-    }
-});
+describe.each([
+  ["the default config", scoringConfig],
+  ["a tuned config", tuned],
+])("for any mix of Buckets, under %s", (_, config) => {
+  const scoresIn = (counts: BucketCounts, bucket: Bucket) =>
+    Array.from({ length: counts[bucket] }, (_, position) => score(counts, bucket, position, config));
 
-test("every Liked Anime outscores every Fine one, which outscores every Disliked one", () => {
-  for (const counts of everyMix(12)) {
-    const [liked, fine, disliked] = buckets.map((bucket) => scoresIn(counts, bucket));
-    const lowest = (scores: number[]) => Math.min(...scores);
-    const highest = (scores: number[]) => Math.max(...scores);
-    expect(lowest(liked)).toBeGreaterThan(highest([...fine, ...disliked]));
-    expect(lowest(fine)).toBeGreaterThan(highest(disliked));
-  }
-});
-
-test("no Score sits on a band edge", () => {
-  for (const counts of everyMix(12)) {
-    const bands = scoreBands(counts);
-    for (const bucket of buckets)
-      for (const s of scoresIn(counts, bucket)) {
-        expect(s).toBeGreaterThan(bands[bucket].bottom);
-        expect(s).toBeLessThan(bands[bucket].top);
+  test("order within a Bucket is strict", () => {
+    for (const counts of everyMix(12))
+      for (const bucket of buckets) {
+        const scores = scoresIn(counts, bucket);
+        for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeLessThan(scores[i - 1]);
       }
-  }
-});
+  });
 
-test("the bands cover 0 to 10, Disliked at the bottom and Liked at the top", () => {
-  for (const counts of everyMix(12)) {
-    const { liked, fine, disliked } = scoreBands(counts);
-    expect(disliked.bottom).toBe(0);
-    expect(fine.bottom).toBe(disliked.top);
-    expect(liked.bottom).toBe(fine.top);
-    expect(liked.top).toBe(10);
-  }
-});
+  test("every Liked Anime outscores every Fine one, which outscores every Disliked one", () => {
+    for (const counts of everyMix(12)) {
+      const [liked, fine, disliked] = buckets.map((bucket) => scoresIn(counts, bucket));
+      const lowest = (scores: number[]) => Math.min(...scores);
+      const highest = (scores: number[]) => Math.max(...scores);
+      expect(lowest(liked)).toBeGreaterThan(highest([...fine, ...disliked]));
+      expect(lowest(fine)).toBeGreaterThan(highest(disliked));
+    }
+  });
 
-test("the Liked and Disliked bands never shift by more than 1 point", () => {
-  for (const counts of everyMix(12)) {
-    const { liked, disliked } = scoreBands(counts);
-    for (const band of [liked, disliked])
-      expect(Math.abs(band.top - band.bottom - 10 / 3)).toBeLessThanOrEqual(1 + 1e-9);
-  }
+  test("no Score sits on a band edge", () => {
+    for (const counts of everyMix(12)) {
+      const bands = scoreBands(counts, config);
+      for (const bucket of buckets)
+        for (const s of scoresIn(counts, bucket)) {
+          expect(s).toBeGreaterThan(bands[bucket].bottom);
+          expect(s).toBeLessThan(bands[bucket].top);
+        }
+    }
+  });
+
+  test("the bands cover 0 to 10, Disliked at the bottom and Liked at the top", () => {
+    for (const counts of everyMix(12)) {
+      const { liked, fine, disliked } = scoreBands(counts, config);
+      expect(disliked.bottom).toBe(0);
+      expect(fine.bottom).toBe(disliked.top);
+      expect(liked.bottom).toBe(fine.top);
+      expect(liked.top).toBe(10);
+    }
+  });
+
+  test("the Liked and Disliked bands never shift by more than the band cap", () => {
+    for (const counts of everyMix(12)) {
+      const { liked, disliked } = scoreBands(counts, config);
+      for (const band of [liked, disliked])
+        expect(Math.abs(band.top - band.bottom - 10 / 3)).toBeLessThanOrEqual(config.bandCap + 1e-9);
+    }
+  });
 });
 
 // Spread across all three Buckets, so no one Bucket reaches a threshold alone.
@@ -97,15 +110,13 @@ test("an empty Ranking has its Scores locked", () => {
   expect(scoreStatus({ liked: 0, fine: 0, disliked: 0 })).toBe("locked");
 });
 
-const tuned: ScoringConfig = { bandMultiplier: 2, bandCap: 0.5, unlockAt: 3, settledAt: 6 };
-
 test("the band multiplier and band cap are config values", () => {
   // The worked example's Ranking. Liked: shift = 2 × (0.6 − 1/3) = 0.53, capped at 0.5.
   // Disliked: shift = 2 × (0.1 − 1/3) = −0.47, under the cap.
-  const { liked, disliked } = scoreBands({ liked: 12, fine: 6, disliked: 2 }, tuned);
+  const { liked, disliked } = scoreBands(workedExample, tuned);
   expect(liked.bottom).toBeCloseTo(6.1667, 3);
   expect(disliked.top).toBeCloseTo(2.8667, 3);
-  expect(displayScore(score({ liked: 12, fine: 6, disliked: 2 }, "liked", 11, tuned))).toBe("6.3");
+  expect(displayScore(score(workedExample, "liked", 11, tuned))).toBe("6.3");
 });
 
 test.each([

@@ -2,7 +2,7 @@
 export type ScoringConfig = {
   /** How fast the Liked and Disliked bands widen or shrink with their share of the Ranking (§4.2). */
   bandMultiplier: number;
-  /** The most the Liked or Disliked band may move from its default width of 10/3 (§4.2). */
+  /** The most the Liked or Disliked band may move from its default width of 10/3 (§4.2). Keep it under 5/3 so the Fine band never closes. */
   bandCap: number;
   /** Ranked Anime, across all Buckets, needed before Scores are shown (§4.4). */
   unlockAt: number;

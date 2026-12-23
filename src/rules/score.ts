@@ -13,17 +13,18 @@ export function scoreBands(
   counts: BucketCounts,
   config: ScoringConfig = scoringConfig,
 ): Record<Bucket, Band> {
-  const total = rankedAnime(counts);
-  const width = (share: number) => {
-    const shift = config.bandMultiplier * (share - 1 / 3);
+  const total = rankedAnimeCount(counts);
+  // An empty Ranking has no shares yet, so every band keeps its default width.
+  const width = (count: number) => {
+    const shift = total === 0 ? 0 : config.bandMultiplier * (count / total - 1 / 3);
     return 10 / 3 + Math.min(config.bandCap, Math.max(-config.bandCap, shift));
   };
-  const disliked = width(counts.disliked / total);
-  const liked = width(counts.liked / total);
+  const dislikedWidth = width(counts.disliked);
+  const likedWidth = width(counts.liked);
   return {
-    disliked: { bottom: 0, top: disliked },
-    fine: { bottom: disliked, top: 10 - liked },
-    liked: { bottom: 10 - liked, top: 10 },
+    disliked: { bottom: 0, top: dislikedWidth },
+    fine: { bottom: dislikedWidth, top: 10 - likedWidth },
+    liked: { bottom: 10 - likedWidth, top: 10 },
   };
 }
 
@@ -57,12 +58,12 @@ export function scoreStatus(
   counts: BucketCounts,
   config: ScoringConfig = scoringConfig,
 ): ScoreStatus {
-  const total = rankedAnime(counts);
+  const total = rankedAnimeCount(counts);
   if (total < config.unlockAt) return "locked";
   if (total < config.settledAt) return "settling";
   return "settled";
 }
 
-function rankedAnime(counts: BucketCounts): number {
+function rankedAnimeCount(counts: BucketCounts): number {
   return counts.liked + counts.fine + counts.disliked;
 }
