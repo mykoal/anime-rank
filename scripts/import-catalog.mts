@@ -30,15 +30,18 @@ function setting(name: string) {
   return value;
 }
 
-async function get(url: string) {
-  const response = await fetch(url);
+async function get(url: string, headers?: HeadersInit) {
+  const response = await fetch(url, { headers });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   return response;
 }
 
 /** Downloads a release's JSON Lines file, checked against the checksum in its GitHub release record. */
 async function downloadRelease(releaseUrl: string): Promise<Entry[]> {
-  const release = (await (await get(releaseUrl)).json()) as {
+  // Optional. Without it, GitHub rate-limits the record by IP address, which a workflow runner shares with others.
+  const token = process.env.GITHUB_TOKEN;
+  const headers = token ? { authorization: `Bearer ${token}` } : undefined;
+  const release = (await (await get(releaseUrl, headers)).json()) as {
     assets: { name: string; digest: string | null; browser_download_url: string }[];
   };
   const asset = release.assets.find(({ name }) => name.endsWith(".jsonl.zst"));
