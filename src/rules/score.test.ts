@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type ScoringConfig, scoringConfig } from "./config";
+import { type RulesConfig, rulesConfig } from "./config";
 import { type Bucket, type BucketCounts, displayScore, score, scoreBands, scoreStatus } from "./score";
 
 // The top and bottom Liked Anime in the worked example, docs/spec.md §4.3.
@@ -39,10 +39,10 @@ function everyMix(max: number): BucketCounts[] {
   return mixes;
 }
 
-const tuned: ScoringConfig = { bandMultiplier: 2, bandCap: 0.5, unlockAt: 3, settledAt: 6 };
+const tuned: RulesConfig = { ...rulesConfig, bandMultiplier: 2, bandCap: 0.5, unlockAt: 3, settledAt: 6 };
 
 describe.each([
-  ["the default config", scoringConfig],
+  ["the default config", rulesConfig],
   ["a tuned config", tuned],
 ])("for any mix of Buckets, under %s", (_, config) => {
   const scoresIn = (counts: BucketCounts, bucket: Bucket) =>

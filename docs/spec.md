@@ -65,9 +65,10 @@ The new Anime is compared only against Anime already in the chosen Bucket, order
 | Opponent is better | `lo = mid + 1` |
 | **Too tough** | Stop. Insert directly below the opponent (index `mid + 1`). |
 | **Skip** | Mark the opponent skipped and pick the unskipped index in `[lo, hi)` nearest to `mid`; when two are equally near, take the one above `mid` (the higher index, `mid + d`). If every index in the range is skipped, insert at `floor((lo + hi) / 2)`. |
-| **Undo** | Restore the state before the previous answer. Only works within the unfinished Placement. |
+| **Undo** | Restore the state before the previous answer, including the one that ended the Placement. Only works until the Placement is saved. |
 
-- The opponent is always `mid = floor((lo + hi) / 2)`, unless a Skip changed it.
+- The opponent is always `mid = floor((lo + hi) / 2)`, unless a Skip changed it. After a Skip, `mid` in the table means the swapped-in opponent's index.
+- A skipped Anime stays skipped for the rest of the Placement: if a later range's `mid` is one, the Skip rule picks the nearest unskipped index instead.
 - Placement ends when `lo == hi`, and the Anime is inserted at `lo`.
 - An empty Bucket needs no Comparisons.
 - **Comparison cap:** a Placement ends after at most **5 answered Comparisons** (Skips and Undos don't count). If the cap is reached with range left, the Anime is inserted at `floor((lo + hi) / 2)`.
