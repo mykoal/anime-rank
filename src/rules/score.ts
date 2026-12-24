@@ -1,4 +1,4 @@
-import { type ScoringConfig, scoringConfig } from "./config";
+import { type RulesConfig, rulesConfig } from "./config";
 
 export type Bucket = "liked" | "fine" | "disliked";
 
@@ -11,7 +11,7 @@ export type Band = { bottom: number; top: number };
 /** The soft bands: each Bucket's share of the scale, given the whole Ranking (docs/spec.md §4.2). */
 export function scoreBands(
   counts: BucketCounts,
-  config: ScoringConfig = scoringConfig,
+  config: RulesConfig = rulesConfig,
 ): Record<Bucket, Band> {
   const total = rankedAnimeCount(counts);
   // An empty Ranking has no shares yet, so every band keeps its default width.
@@ -36,7 +36,7 @@ export function score(
   counts: BucketCounts,
   bucket: Bucket,
   position: number,
-  config: ScoringConfig = scoringConfig,
+  config: RulesConfig = rulesConfig,
 ): number {
   const n = counts[bucket];
   if (!Number.isInteger(position) || position < 0 || position >= n)
@@ -56,7 +56,7 @@ export type ScoreStatus = "locked" | "settling" | "settled";
 /** Counted across all Buckets, never per Bucket. */
 export function scoreStatus(
   counts: BucketCounts,
-  config: ScoringConfig = scoringConfig,
+  config: RulesConfig = rulesConfig,
 ): ScoreStatus {
   const total = rankedAnimeCount(counts);
   if (total < config.unlockAt) return "locked";
