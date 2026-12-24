@@ -64,10 +64,10 @@ The new Anime is compared only against Anime already in the chosen Bucket, order
 | New one is better | `hi = mid` |
 | Opponent is better | `lo = mid + 1` |
 | **Too tough** | Stop. Insert directly below the opponent (index `mid + 1`). |
-| **Skip** | Mark the opponent skipped and pick the unskipped index in `[lo, hi)` nearest to `mid`; when two are equally near, take the one above `mid` (the higher index, `mid + d`). If every index in the range is skipped, insert at `floor((lo + hi) / 2)`. |
+| **Skip** | Mark the opponent skipped and pick the unskipped index in `[lo, hi)` nearest to `mid`; when two are equally near, take the one further down the Bucket (the higher index, `mid + d`). If every index in the range is skipped, insert at `floor((lo + hi) / 2)`. |
 | **Undo** | Restore the state before the previous answer, including the one that ended the Placement. Only works until the Placement is saved. |
 
-- The opponent is always `mid = floor((lo + hi) / 2)`, unless a Skip changed it. After a Skip, `mid` in the table means the swapped-in opponent's index.
+- The opponent is always `mid = floor((lo + hi) / 2)`, unless a Skip changed it. After a Skip, `mid` in the New one is better, Opponent is better and Too tough rows means the swapped-in opponent's index; the Skip row still measures nearness from `floor((lo + hi) / 2)`.
 - A skipped Anime stays skipped for the rest of the Placement: if a later range's `mid` is one, the Skip rule picks the nearest unskipped index instead.
 - Placement ends when `lo == hi`, and the Anime is inserted at `lo`.
 - An empty Bucket needs no Comparisons.
@@ -289,7 +289,7 @@ Stories marked **(launch gate)** belong to §12 and are not needed for private t
 18. As a user, I want a Placement to take at most 5 answered Comparisons, so that placing stays quick as my Ranking grows.
 19. As a user, I want to Skip an opponent I can't judge and get a different one, so that I'm not forced into a made-up answer.
 20. As a user, I want to answer Too tough when two Anime feel equal, so that the new one goes directly below its opponent and I'm finished.
-21. As a user, I want to Undo my last answer in an unfinished Placement, so that a mis-tap doesn't put the Anime in the wrong place.
+21. As a user, I want to Undo my last answer in a Placement I haven't saved yet, so that a mis-tap doesn't put the Anime in the wrong place.
 22. As a user, I want to mark an Anime as Dropped while placing it, so that my Ranking shows I didn't finish it.
 23. As a user, I want to put a Dropped Anime in any Bucket, so that not finishing something doesn't decide how much I liked it.
 24. As a user, I want to add an optional private note after placing, so that I can remember why I felt that way.

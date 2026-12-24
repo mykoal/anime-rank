@@ -49,7 +49,7 @@ The Comparison answer meaning "I can't judge that one". It swaps in a different 
 _Avoid_: Pass
 
 **Undo**:
-Stepping back one Comparison inside an unfinished Placement. A finished Placement is changed only by Re-rank.
+Stepping back one Comparison inside a Placement that hasn't been saved, even the answer that ended it. A saved Placement is changed only by Re-rank.
 
 **Re-rank**:
 Running Placement again for an Anime already in the Ranking, optionally in a different Bucket. The Anime keeps its old position until the new Placement finishes.
