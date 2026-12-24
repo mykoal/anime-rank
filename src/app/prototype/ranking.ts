@@ -27,7 +27,7 @@ export function randomTitle(ranking: Ranking, random: () => number = Math.random
 }
 
 /** A Ranking with `sizes` random Anime in each Bucket, in random order. */
-export function generateRanking(sizes: Record<Bucket, number>, random: () => number = Math.random): Ranking {
+export function generateRanking(sizes: BucketCounts, random: () => number = Math.random): Ranking {
   const ranking: Record<Bucket, string[]> = { liked: [], fine: [], disliked: [] };
   for (const bucket of buckets)
     for (let i = 0; i < sizes[bucket]; i++) ranking[bucket].push(randomTitle(ranking, random));
@@ -87,7 +87,10 @@ export function finishReason<Id>(placement: Placement<Id> & { finished: true }):
   for (const { answer: given, answeredAt } of placement.comparisons)
     if (!uncapped.finished) uncapped = answer(uncapped, given, answeredAt);
   if (!uncapped.finished) return "comparison-cap";
-  return last === "skip" ? "all-skipped" : "range-closed";
+  // A range left holding only skipped Anime puts the new one at its middle, on a skipped Anime's slot.
+  // A closed range lands on the slot of an Anime that was answered (or past the end), never a skipped one.
+  const skipped = placement.comparisons.filter((c) => c.answer === "skip").map((c) => c.opponent);
+  return skipped.includes(placement.opponents[placement.index]) ? "all-skipped" : "range-closed";
 }
 
 /** The Ranking with `title` inserted at `index` in `bucket`, as finishing a Placement would. */

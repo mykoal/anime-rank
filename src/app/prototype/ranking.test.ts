@@ -45,6 +45,7 @@ test("a finished Placement says why it ended", () => {
   expect(finish(["a", "b"], ["too-tough"])).toBe("too-tough");
   expect(finish(["a"], ["new-is-better"])).toBe("range-closed");
   expect(finish(["a"], ["skip"])).toBe("all-skipped");
+  expect(finish(["a", "b", "c", "d"], ["skip", "new-is-better", "opponent-is-better"])).toBe("all-skipped");
   expect(finish(many, ["new-is-better", "skip", "new-is-better"], 2)).toBe("comparison-cap");
 });
 

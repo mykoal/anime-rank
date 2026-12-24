@@ -133,7 +133,7 @@ function PlacementPanel({ placing, setPlacing, onSave }: {
   const { title, bucket, placement } = placing;
   const set = (next: Placement<string>) => setPlacing({ ...placing, placement: next });
   const slot = (index: number) => `#${index + 1}`;
-  const answered = placement.comparisons.filter((c) => c.answer !== "skip" && c.answer !== "too-tough").length;
+  const answered = placement.comparisons.filter((c) => c.answer !== "skip").length;
   // Replay the answers one at a time through the real module to explain each step.
   const steps: Placement<string>[] = [startPlacement(placement.opponents, { config: { ...rulesConfig, comparisonCap: placement.comparisonCap } })];
   for (const c of placement.comparisons) {
@@ -150,7 +150,8 @@ function PlacementPanel({ placing, setPlacing, onSave }: {
     <div className="flex flex-col gap-3">
       <p>
         Placing <b>{title}</b> in <b>{name[bucket]}</b> ({placement.opponents.length} Anime there).
-        Answered {answered} of a cap of {placement.comparisonCap}; Skips and Too tough don&apos;t count.
+        Answered {answered} of a Comparison cap of {placement.comparisonCap} (fixed when this Placement started;
+        Abandon and start again to try another). Skips and Undos don&apos;t count.
       </p>
       <ol className="list-decimal pl-6 font-mono text-xs">
         {placement.comparisons.map((c, i) => (
@@ -196,6 +197,8 @@ function Bands({ ranking, before, config }: { ranking: R.Ranking; before?: R.Ran
   const counts = R.bucketCounts(ranking);
   const total = counts.liked + counts.fine + counts.disliked;
   const bands = scoreBands(counts, config);
+  // An empty Ranking keeps every band at its default width.
+  const defaults = scoreBands({ liked: 0, fine: 0, disliked: 0 }, config);
   const was = before && scoreBands(R.bucketCounts(before), config);
   const status = scoreStatus(counts, config);
   const edge = (n: number) => n.toFixed(2);
@@ -218,12 +221,13 @@ function Bands({ ranking, before, config }: { ranking: R.Ranking; before?: R.Ran
       </div>
       <ul className="font-mono text-xs">
         {R.buckets.map((b) => {
-          const shift = bands[b].top - bands[b].bottom - 10 / 3;
+          const width = (band: { bottom: number; top: number }) => band.top - band.bottom;
+          const shift = width(bands[b]) - width(defaults[b]);
           const capped = b !== "fine" && Math.abs(Math.abs(shift) - config.bandCap) < 1e-9;
           return (
             <li key={b}>
               {name[b].padEnd(9)} {counts[b]}/{total || 0} ({total ? Math.round((100 * counts[b]) / total) : 0}%)
-              {b === "fine" ? " takes what's left" : ` → width ${shift >= 0 ? "+" : ""}${shift.toFixed(2)} from 10/3${capped ? " (at the cap)" : ""}`}
+              {b === "fine" ? " takes what's left" : ` → width ${shift >= 0 ? "+" : ""}${shift.toFixed(2)} from the default${capped ? " (at the cap)" : ""}`}
               {" "}→ band {edge(bands[b].bottom)}–{edge(bands[b].top)}
               {was && ` (was ${edge(was[b].bottom)}–${edge(was[b].top)})`}
             </li>
@@ -258,7 +262,7 @@ function RankingTable({ ranking, before, config, highlight }: {
               <td className="score font-semibold">{displayScore(row.score)}</td>
               <td className="score font-mono text-xs">{row.score.toFixed(4)}</td>
               <td className="font-mono text-xs">
-                {before && (move === undefined ? "new" : Math.abs(move) < 5e-5 ? "–" : `${move > 0 ? "+" : ""}${move.toFixed(3)}`)}
+                {before && (move === undefined ? "new" : Math.abs(move) < 5e-4 ? "–" : `${move > 0 ? "+" : ""}${move.toFixed(3)}`)}
               </td>
               <td className="text-xs text-muted-foreground">
                 midpoint of slice {row.position + 1} of {counts[row.bucket]} in {bands[row.bucket].bottom.toFixed(2)}–{bands[row.bucket].top.toFixed(2)}
