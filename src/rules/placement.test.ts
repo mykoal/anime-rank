@@ -51,8 +51,8 @@ test("a Bucket of one needs one Comparison", () => {
   expect(answerAll(startPlacement(["a"]), ["opponent-is-better"])).toMatchObject({ finished: true, index: 1 });
 });
 
-test("for every Bucket size under 32, a consistent user lands the new Anime in the exact right place", () => {
-  for (let size = 0; size < 32; size++)
+test("for every Bucket size under 64, a consistent user lands the new Anime in the exact right place", () => {
+  for (let size = 0; size < 64; size++)
     for (let rightPlace = 0; rightPlace <= size; rightPlace++)
       expect(placeConsistently(size, rightPlace).index).toBe(rightPlace);
 });
@@ -92,15 +92,16 @@ test("an Anime once skipped is not an opponent again in the same Placement", () 
 });
 
 const bucketOf63 = Array.from({ length: 63 }, (_, i) => i);
+const bucketOf2047 = Array.from({ length: 2047 }, (_, i) => i);
 const opponentBetter = (times: number): Answer[] => Array(times).fill("opponent-is-better");
 
-test("a Placement ends after 5 answered Comparisons, in the middle of the range left", () => {
-  // 32, 48, 56, 60 and 62 are left after each answer; without the cap, 62 would need one more.
-  expect(answerAll(startPlacement(bucketOf63), opponentBetter(5))).toMatchObject({ finished: true, index: 62 });
+test("a Placement ends after 10 answered Comparisons, in the middle of the range left", () => {
+  // The range starts at 1024, 1536, 1792, …, 2044 and 2046 after each answer; without the cap, 2046 would need one more.
+  expect(answerAll(startPlacement(bucketOf2047), opponentBetter(10))).toMatchObject({ finished: true, index: 2046 });
 });
 
 test("Skips don't count towards the Comparison cap", () => {
-  expect(answerAll(startPlacement(bucketOf63), ["skip", ...opponentBetter(4)])).toMatchObject({ finished: false });
+  expect(answerAll(startPlacement(bucketOf2047), ["skip", ...opponentBetter(9)])).toMatchObject({ finished: false });
 });
 
 test("the Comparison cap is a config value", () => {
@@ -117,8 +118,8 @@ test.each<Answer>(["new-is-better", "opponent-is-better", "too-tough", "skip"])(
 );
 
 test("Undos don't count towards the Comparison cap", () => {
-  // Undoing the fifth answer leaves 4 answered, so there is a fifth Comparison to make.
-  expect(undo(answerAll(startPlacement(bucketOf63), opponentBetter(5)))).toMatchObject({ finished: false, opponent: 61 });
+  // Undoing the tenth answer leaves 9 answered, so there is a tenth Comparison to make.
+  expect(undo(answerAll(startPlacement(bucketOf2047), opponentBetter(10)))).toMatchObject({ finished: false, opponent: 2045 });
 });
 
 test("in a Re-rank, the index is relative to the Bucket without the Anime being re-ranked", () => {

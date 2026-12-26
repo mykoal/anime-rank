@@ -37,8 +37,8 @@ The large incumbents (MyAnimeList, AniList, Kitsu, Anime-Planet) all use direct 
    - An optional private note can be added afterwards.
 5. **Ranking** (`/u/handle`, visible only to its owner in v1):
    - **Below 5 Ranked Anime:** a progress bar shows "Rank 5 to unlock your scores", and the Ranking shows only order (#1…#n) and Buckets.
-   - **5–9 Ranked Anime:** every Score shows, with a small muted note: "Scores settle as you rank more."
-   - **10 or more:** Scores show with no note.
+   - **5–14 Ranked Anime:** every Score shows, with a small muted note: "Scores settle as you rank more."
+   - **15 or more:** Scores show with no note.
    - Each row shows the poster, title, Score, Bucket and a Dropped badge.
 6. **Watchlist:** an unordered list of bookmarked Anime. Placing an Anime removes it from the Watchlist automatically. There is no "currently watching" or "on hold" status: an Anime is either on the Watchlist, in the Ranking, or neither.
 7. **/about:** what this is, and full credit to the data sources (§6). Open to everyone, including signed-out visitors. Linked from a muted "About" item in every page's footer.
@@ -71,10 +71,10 @@ The new Anime is compared only against Anime already in the chosen Bucket, order
 - A skipped Anime stays skipped for the rest of the Placement: if a later range's `mid` is one, the Skip rule picks the nearest unskipped index instead.
 - Placement ends when `lo == hi`, and the Anime is inserted at `lo`.
 - An empty Bucket needs no Comparisons.
-- **Comparison cap:** a Placement ends after at most **5 answered Comparisons** (Skips and Undos don't count). If the cap is reached with range left, the Anime is inserted at `floor((lo + hi) / 2)`.
-  - Without the cap the worst case is `ceil(log2(n + 1))`, so any Bucket under 32 Anime never reaches it.
-  - After k answers the worst-case Score error is about band width ÷ 2^(k+1), whatever the Bucket size: ±0.05 at k = 5, which is below the 1-decimal display. The cost is approximate order in very large Buckets (e.g. about ±3 places in a Bucket of 200), which Prune my rankings (ideas.md) can tighten later.
-  - The cap is a config value, tuned (4–6) in the scoring prototype (M1).
+- **Comparison cap:** a Placement ends after at most **10 answered Comparisons** (Skips and Undos don't count). If the cap is reached with range left, the Anime is inserted at `floor((lo + hi) / 2)`.
+  - Without the cap the worst case is `ceil(log2(n + 1))`, so any Bucket under 1,024 Anime never reaches it.
+  - After k answers the worst-case Score error is about band width ÷ 2^(k+1), whatever the Bucket size: about ±0.002 at k = 10, far below the 1-decimal display. Order is approximate only in Buckets of 1,024 or more (e.g. about ±1 place in a Bucket of 2,000), which Prune my rankings (ideas.md) can tighten later.
+  - The cap is a config value, frozen at 10 in the scoring prototype (M1) rather than the 4–6 first proposed. It is only a ceiling: a Placement ends as soon as its range closes, so a Bucket under 32 asks no more than a cap of 5 would. Larger Buckets pay one more Comparison per doubling in size and keep an exact order up to 1,023 Anime.
 - Whether to show progress ("≈ N questions left", or a subtle indicator) is decided in the design session (§10).
 
 **Unfinished Placements are never saved.** Placement state lives on the device. Closing the tab discards it, and no Comparisons are recorded.
@@ -108,7 +108,7 @@ Properties:
 - Every Liked Anime always outscores every Fine one, and every Fine outscores every Disliked.
 - Heavy Liked users get a wider Liked range, rather than every Liked Anime being crushed into 6.7–10.
 
-The `3` multiplier and the `±1` cap are **starting values to be tuned in the scoring prototype (milestone M1)**, then frozen for launch.
+The `3` multiplier and the `±1` cap were checked in the scoring prototype (milestone M1) and are frozen for launch.
 
 ### 4.3 Score within a band (midpoints)
 
@@ -129,9 +129,9 @@ So a lone Anime sits mid-band, and no Anime ever lands exactly on a band edge. S
 
 Scores are hidden everywhere until the user has **5 Ranked Anime in total**, across all Buckets, never per Bucket. Order and Buckets are always visible. The threshold is kept low for a fast first payoff (about two minutes of Placements).
 
-Early Scores move noticeably: each new Placement shifts the soft bands and slices. For example, at N = 5 with 3 Liked and 2 Fine, adding a fourth Liked at the bottom moves Liked #2 from 7.9 to 8.4. The order is always correct; only the decimals wobble. So from 5 to 9 Ranked Anime the UI shows "Scores settle as you rank more." The swings are about half as large by 10 and small by 20.
+Early Scores move noticeably: each new Placement shifts the soft bands and slices. For example, at N = 5 with 3 Liked and 2 Fine, adding a fourth Liked at the bottom moves Liked #2 from 7.9 to 8.4. The order is always correct; only the decimals wobble. So from 5 to 14 Ranked Anime the UI shows "Scores settle as you rank more." The swings are about half as large by 10 and small by 20.
 
-Both thresholds (unlock 5, settle 10) are config values, and the M1 prototype checks how they feel on real lists.
+Both thresholds (unlock 5, settle 15) are config values, frozen in the M1 prototype.
 
 ### 4.5 What is stored
 
@@ -212,11 +212,11 @@ Visual identity (name, logo, colours, type) is decided in that design session.
 ## 11. Milestones
 
 - **M0, Foundations:** scaffold, Supabase project in US East, row-level security policies, GitHub Actions CI (typecheck and tests on every PR), Vercel preview deployments for every PR, catalog import workflow, search.
-- **M1, Scoring prototype:** a throwaway page applying §4.1–4.4 to pasted and synthetic Rankings. Then freeze the formula. Tuning checklist:
-  - Soft bands: the `3` multiplier and `±1` cap (§4.2).
-  - Comparison cap: 4, 5 or 6 (§4.1).
-  - Unlock and settle thresholds: 5 and 10 (§4.4).
-  - With few Anime in a Bucket, do low Fine scores (e.g. 3.2) feel wrong? If so, consider narrowing a Bucket's spread while it holds few Anime.
+- **M1, Scoring prototype:** a throwaway page applying §4.1–4.4 to pasted and synthetic Rankings. Then freeze the formula. Tuning checklist, and what was frozen:
+  - Soft bands: the `3` multiplier and `±1` cap (§4.2). Kept.
+  - Comparison cap: 4, 5 or 6 were proposed (§4.1). Frozen at 10.
+  - Unlock and settle thresholds: 5 and 10 were proposed (§4.4). Frozen at 5 and 15.
+  - With few Anime in a Bucket, do low Fine scores (e.g. 3.2) feel wrong? Left as they are: no narrowing of a small Bucket's spread.
 - **M2, Core loop:** auth and profile gate, Anime page, Placement (with Undo, Skip, Too tough), the finish-Placement function, Ranking view with unlock, Re-rank and remove, Watchlist.
 - **M3, Public launch gate:** everything in §12.
 - **M4, Polish:** front-end design pass, installable-app manifest, QA of search relevance.
@@ -286,7 +286,7 @@ Stories marked **(launch gate)** belong to §12 and are not needed for private t
 15. As a user, I want to start by choosing Liked, Fine or Disliked, so that my first decision is easy.
 16. As a user, I want to be asked "which did you like more?" against Anime in the same Bucket, so that my order comes from real preferences instead of a guessed number.
 17. As a user, I want the first Anime in a Bucket to need no Comparisons, so that getting started is instant.
-18. As a user, I want a Placement to take at most 5 answered Comparisons, so that placing stays quick as my Ranking grows.
+18. As a user, I want a Placement to take at most 10 answered Comparisons, so that placing stays quick as my Ranking grows.
 19. As a user, I want to Skip an opponent I can't judge and get a different one, so that I'm not forced into a made-up answer.
 20. As a user, I want to answer Too tough when two Anime feel equal, so that the new one goes directly below its opponent and I'm finished.
 21. As a user, I want to Undo my last answer in a Placement I haven't saved yet, so that a mis-tap doesn't put the Anime in the wrong place.
@@ -305,7 +305,7 @@ Stories marked **(launch gate)** belong to §12 and are not needed for private t
 31. As a user, I want each row to show the poster, title, Score, Bucket and any Dropped badge, so that I can scan the list.
 32. As a new user, I want to see my order and Buckets from the first Placement, so that I get something back before Scores unlock.
 33. As a new user, I want a progress bar showing how close I am to 5 Ranked Anime, so that I know how to unlock my Scores.
-34. As a user with 5 to 9 Ranked Anime, I want a small note that Scores settle as I rank more, so that shifting numbers don't surprise me.
+34. As a user with 5 to 14 Ranked Anime, I want a small note that Scores settle as I rank more, so that shifting numbers don't surprise me.
 35. As a user, I want Scores from 0 to 10 with one decimal, so that they read like the ratings I already know.
 36. As a user, I want every Liked Anime to score above every Fine one, and every Fine above every Disliked, so that Scores never contradict my Buckets.
 37. As a user who likes most of what I watch, I want the Liked band to widen, so that my favourites aren't squeezed into a few decimals.
@@ -378,11 +378,11 @@ A new seam needs a reason in the PR. Components, hooks and route handlers don't 
 **Rules module**
 - Every row of the §4.1 answer table: each answer, Skip's choice of opponent (including the tie rule and every opponent skipped), and Undo after each kind of answer.
 - The edges: an empty Bucket, a Bucket of one, the Comparison cap being reached, and Skips and Undos not counting towards it.
-- For every Bucket size under 32, a simulated user with a consistent order and no Skips always lands the new Anime in the exact right place.
+- For every Bucket size under 64, a simulated user with a consistent order and no Skips always lands the new Anime in the exact right place.
 - In Re-rank, the Anime is never its own opponent.
 - Which Anime can be placed, for each status, including `UPCOMING` with a past, current, future or missing season.
 - Scores: the §4.3 worked example, plus properties that must hold for any mix of Buckets. Order within a Bucket is strict, Liked > Fine > Disliked, no Score sits on a band edge, and the Liked and Disliked bands never shift by more than the cap.
-- Unlock states at 4, 5, 9 and 10 Ranked Anime.
+- Unlock states at 4, 5, 14 and 15 Ranked Anime.
 - If M1 changes a constant, the worked example and its test change in the same PR.
 
 **Database**
