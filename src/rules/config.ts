@@ -1,4 +1,4 @@
-/** Constants tuned in the scoring prototype (docs/spec.md §11, M1), then frozen for launch. */
+/** Constants tuned in the scoring prototype and frozen for launch (docs/spec.md §11, M1). */
 export type RulesConfig = {
   /** The most answered Comparisons in one Placement; Skips and Undos don't count (§4.1). */
   comparisonCap: number;
@@ -13,9 +13,9 @@ export type RulesConfig = {
 };
 
 export const rulesConfig: RulesConfig = {
-  comparisonCap: 5,
+  comparisonCap: 10,
   bandMultiplier: 3,
   bandCap: 1,
   unlockAt: 5,
-  settledAt: 10,
+  settledAt: 15,
 };

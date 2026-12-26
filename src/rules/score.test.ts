@@ -100,8 +100,8 @@ describe.each([
 test.each([
   [{ liked: 2, fine: 1, disliked: 1 }, "locked"],
   [{ liked: 2, fine: 2, disliked: 1 }, "settling"],
-  [{ liked: 4, fine: 3, disliked: 2 }, "settling"],
-  [{ liked: 4, fine: 3, disliked: 3 }, "settled"],
+  [{ liked: 5, fine: 5, disliked: 4 }, "settling"],
+  [{ liked: 5, fine: 5, disliked: 5 }, "settled"],
 ] as const)("Scores for a Ranking of %o are %s", (counts, status) => {
   expect(scoreStatus(counts)).toBe(status);
 });
